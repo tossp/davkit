@@ -33,24 +33,46 @@ try {
   const runtimeCheck = `
     import assert from 'node:assert/strict';
     import { DavClient, DavConflictError } from 'davkit/dav';
-    import { updateEventSummary } from 'davkit/ical';
-    import { updateContactName } from 'davkit/vcard';
+    import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
+      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents } from 'davkit/ical';
+    import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
     const client = new DavClient({ baseUrl: 'https://synthetic.invalid/' });
     assert.equal(typeof client.query, 'function');
+    assert.equal(typeof client.delete, 'function');
     assert.equal(new DavConflictError('PUT').status, 412);
     const card = 'BEGIN:VCARD\\r\\nVERSION:4.0\\r\\nFN:Old\\r\\nEND:VCARD\\r\\n';
     assert.ok(updateContactName(card, 'New').includes('FN:New'));
     const calendar = 'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nBEGIN:VEVENT\\r\\nUID:synthetic\\r\\nSUMMARY:Old\\r\\nEND:VEVENT\\r\\nEND:VCALENDAR\\r\\n';
     assert.ok(updateEventSummary(calendar, { uid: 'synthetic' }, 'New').includes('SUMMARY:New'));
+    const createdContact = buildContact({ name: 'Initial', uid: 'synthetic-contact',
+      properties: ['EMAIL:one@example.invalid', 'EMAIL:two@example.invalid'] });
+    const contact = parseContact(updateContact(createdContact, { name: 'Changed' }));
+    assert.equal(contact.name, 'Changed');
+    assert.equal(contact.properties.filter(property => property.name === 'EMAIL').length, 2);
+    const createdCalendar = buildCalendarComponent({ kind: 'VEVENT', uid: 'synthetic-event', summary: 'Initial',
+      properties: ['DTSTART:20261102T090000Z', 'RRULE:FREQ=DAILY;COUNT=2'] });
+    const changedCalendar = updateCalendarComponent(createdCalendar,
+      { kind: 'VEVENT', uid: 'synthetic-event' }, { summary: 'Changed' });
+    assert.equal(parseCalendar(changedCalendar).components[0].summary, 'Changed');
+    const occurrences = expandEvents(changedCalendar,
+      { start: '20261102T000000Z', end: '20261104T000000Z', timeZone: 'UTC' });
+    assert.deepEqual(occurrences.map(occurrence => occurrence.start.value),
+      ['20261102T090000Z', '20261103T090000Z']);
+    assert.equal(parseCalendarTime('20261102T090000').epochMilliseconds, null);
+    assert.deepEqual(parseCalendarDuration('P1D'), { days: 1, seconds: 0 });
+    assert.deepEqual(parseCalendarDuration('PT24H'), { days: 0, seconds: 86400 });
   `;
   run('node', ['--input-type=module', '--eval', runtimeCheck], consumer);
   run('npm', ['install', '--ignore-scripts', '--save-dev', '--registry=https://registry.npmjs.org',
     `typescript@${metadata.devDependencies.typescript}`, `@types/node@${metadata.devDependencies['@types/node']}`], consumer);
   writeFileSync(join(consumer, 'usage.ts'), `
     import { DavClient, DavConflictError } from 'davkit/dav';
-    import type { DavResource } from 'davkit/dav';
-    import { updateEventSummary } from 'davkit/ical';
-    import { updateContactName } from 'davkit/vcard';
+    import type { DavResource, DavQueryOptions } from 'davkit/dav';
+    import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
+      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents } from 'davkit/ical';
+    import type { CalendarResource, CalendarTime, CalendarDuration, EventOccurrence } from 'davkit/ical';
+    import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
+    import type { Contact, ContactProperty } from 'davkit/vcard';
     async function edit(client: DavClient, resource: DavResource): Promise<string | null> {
       if (resource.etag === null) throw new Error('Missing ETag');
       const body: string = updateEventSummary(resource.data, { uid: 'synthetic' }, 'New');
@@ -58,7 +80,25 @@ try {
     }
     const name: string = updateContactName('', 'New');
     const conflict: number | null = new DavConflictError('PUT').status;
-    void edit; void name; void conflict;
+    async function remove(client: DavClient, resource: DavResource): Promise<void> {
+      if (resource.etag === null) throw new Error('Missing ETag');
+      await client.delete(resource.url, resource.etag);
+    }
+    const query: DavQueryOptions = { component: 'VTODO', start: '20261102T000000Z', uid: 'synthetic' };
+    const contact: Contact = parseContact(updateContact(buildContact({ name: 'Initial' }), { name: 'Changed' }));
+    const property: ContactProperty | undefined = contact.properties[0];
+    const parameter: readonly string[] | undefined = property?.parameters.get('TYPE');
+    const created: string = buildCalendarComponent({ kind: 'VEVENT',
+      properties: ['DTSTART:20261102T090000Z'] });
+    const calendar: CalendarResource = parseCalendar(created);
+    const updated: string = updateCalendarComponent(created,
+      { kind: 'VEVENT', uid: calendar.components[0].uid }, { description: null, alarms: [] });
+    const occurrences: EventOccurrence[] = expandEvents(updated,
+      { start: '20261102T000000Z', end: '20261103T000000Z', timeZone: 'UTC', maxCandidates: 1000 });
+    const time: CalendarTime = parseCalendarTime('20261102', { valueType: 'DATE' });
+    const duration: CalendarDuration = parseCalendarDuration('P1D');
+    void edit; void name; void conflict; void remove; void query; void parameter;
+    void occurrences; void time; void duration;
   `);
   run(join(consumer, 'node_modules', '.bin', 'tsc'), ['--noEmit', '--strict', '--target', 'ES2023',
     '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--types', 'node', 'usage.ts'], consumer);
