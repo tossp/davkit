@@ -24,3 +24,8 @@ export function updateEventSummary(
   if (matches.length !== 1 || !event) throw new Error('Expected exactly one matching VEVENT');
   return replaceText(document, singleProperty(event, 'SUMMARY'), summary);
 }
+
+export { parseCalendarTime } from './time.js';
+export type { CalendarTime, CalendarTimeOptions } from './time.js';
+export { parseCalendarDuration } from './duration.js';
+export type { CalendarDuration } from './duration.js';

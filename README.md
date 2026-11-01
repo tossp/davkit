@@ -20,7 +20,7 @@ npm run test:package
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
-- `davkit/ical`：`updateEventSummary(raw, {uid, recurrenceId?}, summary)`。
+- `davkit/ical`：`updateEventSummary`、`parseCalendarTime`、`parseCalendarDuration`。
 - `davkit/vcard`：`updateContactName(raw, name)`。
 
 在仓库中构建后可使用上述自引用；其他本地项目需先安装本仓库生成的包。不要将 `npm install davkit` 当作本项目的安装方式。
@@ -46,6 +46,19 @@ const editedContact = updateContactName(card, '新显示姓名');
 ```
 
 编辑仅替换指定属性，保留未编辑属性、参数、分组和组件；新值会转义并按 UTF-8 字节折行。事件按 UID 选择；不传 `recurrenceId` 只选主事件，传入时按展开折行后的原始 RECURRENCE-ID 属性值精确选择。联系人姓名指 FN，不自动同步 N。目标必须存在且唯一，联系人限单张 vCard 3.0/4.0；不支持的目标编码或值类型会报错。
+
+### 时间表示
+
+```js
+import { parseCalendarTime, parseCalendarDuration } from 'davkit/ical';
+
+const date = parseCalendarTime('20261102', { valueType: 'DATE' });
+const local = parseCalendarTime('20261102T090000'); // floating，不绑定主机时区
+const zoned = parseCalendarTime('20261102T090000', { tzid: 'Asia/Shanghai' });
+const duration = parseCalendarDuration('P1DT2H'); // {days: 1, seconds: 7200}
+```
+
+DATE 和 floating 不生成隐式 UTC 瞬间；已解析的 UTC/IANA 时间提供 `epochMilliseconds`。未知时区及 DST 不存在/歧义时间保留原值，通过 `unresolvedReason` 明示不能解析。日历天与精确秒数分开表达，跨 DST 的 P1D 不等于 PT24H；不编译自定义 VTIMEZONE。
 
 ### DAV 条件更新
 
