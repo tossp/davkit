@@ -29,3 +29,12 @@ export { parseCalendarTime } from './time.js';
 export type { CalendarTime, CalendarTimeOptions } from './time.js';
 export { parseCalendarDuration } from './duration.js';
 export type { CalendarDuration } from './duration.js';
+
+export { parseCalendar } from './model.js';
+export type {
+  CalendarResource, CalendarProperty, CalendarComponent, CalendarAlarm, CalendarComponentKind,
+} from './model.js';
+export { buildCalendarComponent, updateCalendarComponent } from './component.js';
+export type {
+  BuildCalendarComponentOptions, CalendarComponentSelector, CalendarComponentEdit,
+} from './component.js';

@@ -20,7 +20,7 @@ npm run test:package
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
-- `davkit/ical`：`updateEventSummary`、`parseCalendarTime`、`parseCalendarDuration`。
+- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`parseCalendarTime`、`parseCalendarDuration`，以及保留的 `updateEventSummary`。
 - `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
 在仓库中构建后可使用上述自引用；其他本地项目需先安装本仓库生成的包。不要将 `npm install davkit` 当作本项目的安装方式。
@@ -64,6 +64,25 @@ const emailTypes = contact.properties.find(property => property.name === 'EMAIL'
 - 结构化/列表值通过 `rawValue` 读取，不压平；标量 TEXT 才反转义，URI 保持原值。参数是保留列表的 Map，4.0 解码 RFC 6868。
 - 创建默认 4.0 和 UUID，身份明确写为 TEXT；读取缺失 UID 时不补建，普通编辑不能改变 UID/VERSION。不自动推导 N 或刷新 REV。
 - 3.0 要求唯一 FN，4.0 的 `name` 操作首个 FN。未支持的旧编码非身份属性作为不透明原值保留；FN/UID 本身不能解码或新输入编码不支持时明确报错。
+
+### 日历组件与提醒
+
+```js
+import { buildCalendarComponent, parseCalendar, updateCalendarComponent } from 'davkit/ical';
+
+const original = buildCalendarComponent({ kind: 'VEVENT', uid: 'synthetic-event', summary: '合成日程',
+  properties: ['DTSTART;TZID=Asia/Shanghai:20261102T090000', 'DURATION:PT1H'],
+  alarms: ['BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nDESCRIPTION:合成提醒\r\nEND:VALARM\r\n'] });
+const updated = updateCalendarComponent(original, { kind: 'VEVENT', uid: 'synthetic-event' },
+  { summary: '新标题', properties: ['LOCATION:合成地点'], alarms: [] });
+const resource = parseCalendar(updated);
+```
+
+- `kind` 支持 VEVENT、VTODO、VJOURNAL。结构读取保留完整属性、原文、时区和提醒，坏业务日期仍可检查；它不是时间投影或全规范验证器。
+- 完整逻辑属性通过 `properties` 按基本名整体替换，`removeProperties` 删除；`summary`/`description`/`location`/`status` 接受 `null` 删除。普通编辑不能改变 UID/RECURRENCE-ID。
+- 未指定 `recurrenceId` 只选择主件；通用入口可用裸值或完整逻辑属性行选择已有例外，歧义时报错。结构结果的 `recurrenceId` 是完整逻辑行；不支持 RANGE 编辑或隐式创建例外。
+- 提醒未提供则保留、空集合则清空；VEVENT/VTODO 可整体替换。新 DISPLAY 提醒校验 ACTION、TRIGGER 和 DESCRIPTION；不提供提醒调度或所有 ACTION 的完整语义验证。
+- 创建默认生成 UUID 和 UTC DTSTAMP。实际通用写入验证整份资源已支持字段，要求唯一 UTC DTSTAMP 和显式 DTEND 严格晚于 DTSTART；可用完整属性修复，不自动刷新修订元数据。无改动返回原文，旧标题入口行为不变。
 
 ### 时间表示
 
