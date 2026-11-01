@@ -18,6 +18,8 @@ export interface Property {
 
 export interface Component {
   readonly name: string;
+  readonly begin: ContentLine;
+  end: ContentLine;
   readonly properties: Property[];
   readonly children: Component[];
 }
@@ -66,11 +68,11 @@ function parseProperty(line: ContentLine): Property {
     const equals = parameter.indexOf('=');
     if (equals < 1) throw new Error('Unsupported content-line parameter syntax');
     const key = parameter.slice(0, equals).toUpperCase();
-    let value = parameter.slice(equals + 1);
+    const value = parameter.slice(equals + 1);
     if (!/^[\w-]+$/.test(key)) throw new Error('Invalid parameter name');
-    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
     const values = parsed.get(key) ?? [];
-    values.push(value);
+    values.push(...splitOutsideQuotes(value, ',').map(part =>
+      part.startsWith('"') && part.endsWith('"') ? part.slice(1, -1) : part));
     parsed.set(key, values);
   }
   return {
@@ -80,6 +82,15 @@ function parseProperty(line: ContentLine): Property {
     value: line.text.slice(colon + 1),
     parameters: parsed,
   };
+}
+
+export function parsePropertyLine(text: string): Property {
+  if (/[\r\n]/.test(text)) throw new Error('Expected one unfolded property line');
+  const property = parseProperty({ start: 0, end: text.length, text, ending: '' });
+  if (property.name === 'BEGIN' || property.name === 'END') {
+    throw new Error('A property cannot be a component boundary');
+  }
+  return property;
 }
 
 function readLines(raw: string): ContentLine[] {
@@ -117,17 +128,19 @@ export function parseDocument(raw: string, rootName: string): Document {
         throw new Error('Invalid component boundary');
       }
       const component: Component = {
-        name: property.value.toUpperCase(), properties: [], children: [],
+        name: property.value.toUpperCase(), begin: line, end: line, properties: [], children: [],
       };
       const parent = stack.at(-1);
       if (parent) parent.children.push(component);
       else roots.push(component);
       stack.push(component);
     } else if (property.name === 'END') {
+      const component = stack.pop();
       if (property.prefix.toUpperCase() !== 'END' ||
-          stack.pop()?.name !== property.value.toUpperCase()) {
+          !component || component.name !== property.value.toUpperCase()) {
         throw new Error('Mismatched component boundary');
       }
+      component.end = line;
     } else {
       const component = stack.at(-1);
       if (!component) throw new Error('Property outside a component');
@@ -174,7 +187,7 @@ export function decodeText(value: string): string {
     escaped === 'n' || escaped === 'N' ? '\n' : escaped);
 }
 
-function escapeText(value: string): string {
+export function escapeText(value: string): string {
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
     throw new Error('Unsupported control character in TEXT');
   }
@@ -182,7 +195,7 @@ function escapeText(value: string): string {
     .replace(/;/g, '\\;').replace(/,/g, '\\,');
 }
 
-function foldLine(text: string, newline: string): string {
+export function foldLine(text: string, newline: string): string {
   const parts: string[] = [];
   let part = '';
   let bytes = 0;
