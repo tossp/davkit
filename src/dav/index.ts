@@ -2,6 +2,10 @@ import { Buffer } from 'node:buffer';
 import { DavConflictError, DavError, DavProtocolError } from './errors.js';
 import { CALDAV, CARDDAV, DAV, child, children, parseMultistatus, property } from './xml.js';
 import type { DavResponse } from './xml.js';
+import { hasExactUid, queryFilter } from './query.js';
+import type { DavQueryOptions } from './query.js';
+
+export type { DavComponent, DavQueryOptions } from './query.js';
 
 export { DavConflictError, DavError, DavProtocolError } from './errors.js';
 
@@ -47,12 +51,28 @@ export class DavClient {
     const namespace = kind === 'calendar' ? CALDAV : CARDDAV;
     const homeName = kind === 'calendar' ? 'calendar-home-set' : 'addressbook-home-set';
     const typeName = kind === 'calendar' ? 'calendar' : 'addressbook';
-    const principalResponse = await this.#propfind(this.#base.href, '0', '<d:current-user-principal/>');
-    const principal = this.#discoveryHref(principalResponse, DAV, 'current-user-principal');
-    const homeResponse = await this.#propfind(principal, '0', `<x:${homeName} xmlns:x="${namespace}"/>`);
-    const home = this.#discoveryHref(homeResponse, namespace, homeName);
-    const result = await this.#propfind(home, '1',
-      `<d:displayname/><d:resourcetype/><c:supported-calendar-component-set xmlns:c="${CALDAV}"/>`);
+    if (kind !== 'calendar' && kind !== 'addressbook') throw new TypeError('Invalid DAV kind');
+    const metadata = `<d:displayname/><d:resourcetype/><c:supported-calendar-component-set xmlns:c="${CALDAV}"/>`;
+    const endpoint = await this.#propfind(this.#base.href, '0',
+      `<d:current-user-principal/><x:${homeName} xmlns:x="${namespace}"/>${metadata}`);
+    const direct = this.#collections(endpoint, namespace, typeName);
+    if (direct.length) return direct;
+    let home = this.#discoveryHref(endpoint, namespace, homeName);
+    if (!home) {
+      const principal = this.#discoveryHref(endpoint, DAV, 'current-user-principal');
+      if (principal) {
+        const homeResponse = await this.#propfind(principal, '0', `<x:${homeName} xmlns:x="${namespace}"/>`);
+        home = this.#discoveryHref(homeResponse, namespace, homeName);
+        if (!home) throw new DavProtocolError(`Missing DAV ${homeName}`);
+      }
+    }
+    // Only list the supplied endpoint when it provides no discovery references.
+    // Do not probe root, well-known URLs, provider paths, or recover HTTP errors.
+    const result = await this.#propfind(home ?? this.#base.href, '1', metadata);
+    return this.#collections(result, namespace, typeName);
+  }
+
+  #collections(result: { responses: DavResponse[]; url: string }, namespace: string, typeName: string): DavCollection[] {
     const collections = new Map<string, DavCollection>();
     for (const response of result.responses) {
       const type = property(response.properties, DAV, 'resourcetype');
@@ -68,16 +88,17 @@ export class DavClient {
     return [...collections.values()];
   }
 
-  async query(collectionUrl: string, kind: DavKind): Promise<DavResource[]> {
+  async query(collectionUrl: string, kind: DavKind, options: DavQueryOptions = {}): Promise<DavResource[]> {
+    const filter = queryFilter(kind, options);
+    options = { ...options };
     const calendar = kind === 'calendar';
     const namespace = calendar ? CALDAV : CARDDAV;
     const report = calendar ? 'calendar-query' : 'addressbook-query';
     const dataName = calendar ? 'calendar-data' : 'address-data';
-    const filter = calendar ? '<x:filter><x:comp-filter name="VCALENDAR"/></x:filter>' : '<x:filter/>';
     const body = `<x:${report} xmlns:d="DAV:" xmlns:x="${namespace}">` +
       `<d:prop><d:getetag/><x:${dataName}/></d:prop>${filter}</x:${report}>`;
     const { responses, url } = await this.#multistatus('REPORT', collectionUrl, '1', body);
-    return responses.map((response) => {
+    const resources = responses.map((response) => {
       const data = property(response.properties, namespace, dataName);
       if (!data) throw new DavProtocolError('Missing DAV resource data');
       return {
@@ -87,6 +108,11 @@ export class DavClient {
         data: data.textContent ?? '',
       };
     });
+    // Validate every response before filtering, so a later failed resource
+    // cannot be hidden by an earlier matching UID.
+    const uid = options.uid;
+    return !calendar || uid === undefined ? resources : resources.filter((resource) =>
+      hasExactUid(resource.data, options.component ?? 'VEVENT', uid));
   }
 
   async get(url: string): Promise<DavResource> {
@@ -108,6 +134,12 @@ export class DavClient {
     return this.#put(url, data, contentType, { 'If-Match': etag });
   }
 
+  async delete(url: string, etag: string): Promise<void> {
+    if (typeof etag !== 'string' || !etag.trim()) throw new TypeError('Deleting a resource requires an ETag');
+    const response = await this.#request('DELETE', url, { 'If-Match': etag }, undefined, [200, 204]);
+    await this.#discard(response);
+  }
+
   async #put(url: string, data: string, contentType: string, conditions: Record<string, string>): Promise<string | null> {
     const response = await this.#request('PUT', url, { ...conditions, 'Content-Type': contentType }, data, [200, 201, 204]);
     await this.#discard(response);
@@ -124,13 +156,13 @@ export class DavClient {
     return { responses: parseMultistatus(await this.#text(response, method), method), url: response.url || this.#resolve(target) };
   }
 
-  #discoveryHref(result: { responses: DavResponse[]; url: string }, namespace: string, name: string): string {
+  #discoveryHref(result: { responses: DavResponse[]; url: string }, namespace: string, name: string): string | undefined {
     for (const response of result.responses) {
       const prop = property(response.properties, namespace, name);
       const href = prop && child(prop, DAV, 'href')?.textContent?.trim();
       if (href) return this.#resolve(href, result.url);
     }
-    throw new DavProtocolError(`Missing DAV ${name}`);
+    return undefined;
   }
 
   #resolve(reference: string, base = this.#base.href): string {

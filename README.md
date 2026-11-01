@@ -2,7 +2,7 @@
 
 独立的 TypeScript DAV、日历与联系人处理库。一个 npm 包，划分为 DAV 通信、iCalendar 和 vCard 三个模块，不依赖 Pi 或 MCP。
 
-阶段二最小流程已实现；仍为 `private` 开发包，未发布 npm。当前实现不是完整的 CalDAV、iCalendar 或 vCard 功能交付。
+阶段三正在按模块补齐并验证；仍为 `private` 开发包，未发布 npm。当前不代表完整标准兼容或真实服务验收。
 
 ## 本地开发
 
@@ -70,15 +70,21 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 }
 ```
 
-`discover('calendar' | 'addressbook')` 通过 principal 和 home-set 查找集合；`query(collectionUrl, kind)` 查询集合原始内容；`get(url)` 返回文本、ETag 和内容类型。`create(url, data, contentType)` 使用 `If-None-Match: *`，`update(url, data, etag, contentType)` 使用 `If-Match`；成功写入返回新 ETag 或 `null`。下一次编辑应重新读取资源，不能将缺失 ETag 当成无条件更新许可。
+`discover('calendar' | 'addressbook')` 支持 principal/home-set、直接集合和调用方提供的集合根，不猜测提供商路径。`get(url)` 返回文本、ETag 和内容类型。`create(url, data, contentType)` 使用 `If-None-Match: *`，`update(url, data, etag, contentType)` 和 `delete(url, etag)` 使用 `If-Match`。创建和更新返回新 ETag 或 `null`；删除仅接受已完成的 200/204。下一次操作应重新读取资源，不能将缺失 ETag 当成无条件写入许可。
+
+`query(collectionUrl, kind, options?)` 返回原始内容，可组合以下过滤条件：
+
+- 日历：`component`（VEVENT/VTODO/VJOURNAL）、`start`/`end`（基本 UTC 格式、半开窗口）、`uid`（区分大小写精确身份）。提供过滤而未指定组件时默认 VEVENT。
+- 联系人：`uid`（精确身份）、`text`（不区分大小写的 FN 子串），两者求交集。
+- CalDAV UID 子串候选会作最小只读身份核验；未指定 UID 时不解析内容。查询不请求服务端重复展开或修改资源原文。
 
 请求和服务器返回的 href 限同源 HTTP(S)，不能包含 URL 凭据或 fragment；href 按响应地址解析。本阶段拒绝自动重定向，单请求超时 30 秒。失败状态不会报告成功，412 单独抛出冲突错误。没有隐式发现、后台请求、凭据存储或日志输出。
 
 ## 当前边界
 
-- 未实现完整的日程、待办、日记和联系人解析、创建与字段编辑。
-- 保留时区、提醒和重复属性，不等于已实现时间解释、重复展开或全资源语义验证。
-- 未实现 DAV 删除、增量同步、可配置查询过滤、重定向恢复和其他认证方式。
+- 日历和联系人增量的完整验收仍在进行，具体进度以任务清单为准。
+- 保留某项属性不等于完整解释其语义或提供全资源标准认证。
+- 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
 - 本项目发布许可证尚待确认；参考来源及必要许可见 [来源声明](THIRD_PARTY_NOTICES.md)。
 
