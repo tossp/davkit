@@ -38,3 +38,6 @@ export { buildCalendarComponent, updateCalendarComponent } from './component.js'
 export type {
   BuildCalendarComponentOptions, CalendarComponentSelector, CalendarComponentEdit,
 } from './component.js';
+
+export { expandEvents } from './expand.js';
+export type { EventOccurrence, ExpandEventsOptions } from './expand.js';

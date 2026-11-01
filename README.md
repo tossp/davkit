@@ -2,7 +2,7 @@
 
 独立的 TypeScript DAV、日历与联系人处理库。一个 npm 包，划分为 DAV 通信、iCalendar 和 vCard 三个模块，不依赖 Pi 或 MCP。
 
-阶段三正在按模块补齐并验证；仍为 `private` 开发包，未发布 npm。当前不代表完整标准兼容或真实服务验收。
+阶段三核心功能已通过本地验收；仍为 `private` 开发包，未发布 npm。当前不代表完整标准兼容或真实服务验收。
 
 ## 本地开发
 
@@ -20,7 +20,7 @@ npm run test:package
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
-- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`parseCalendarTime`、`parseCalendarDuration`，以及保留的 `updateEventSummary`。
+- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
 - `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
 在仓库中构建后可使用上述自引用；其他本地项目需先安装本仓库生成的包。不要将 `npm install davkit` 当作本项目的安装方式。
@@ -97,6 +97,22 @@ const duration = parseCalendarDuration('P1DT2H'); // {days: 1, seconds: 7200}
 
 DATE 和 floating 不生成隐式 UTC 瞬间；已解析的 UTC/IANA 时间提供 `epochMilliseconds`。未知时区及 DST 不存在/歧义时间保留原值，通过 `unresolvedReason` 明示不能解析。日历天与精确秒数分开表达，跨 DST 的 P1D 不等于 PT24H；不编译自定义 VTIMEZONE。
 
+### 有界事件展开
+
+```js
+import { buildCalendarComponent, expandEvents } from 'davkit/ical';
+
+const calendar = buildCalendarComponent({ kind: 'VEVENT', uid: 'synthetic-series',
+  properties: ['DTSTART;TZID=Asia/Shanghai:20261102T090000', 'DURATION:PT1H', 'RRULE:FREQ=DAILY;COUNT=3'] });
+const occurrences = expandEvents(calendar, {
+  start: '20261102T000000Z', end: '20261105T000000Z', timeZone: 'Asia/Shanghai', maxCandidates: 100000,
+});
+```
+
+仅展开单资源内的 VEVENT，支持七种频率、标准 BY*、RDATE/EXDATE、已有移动及取消例外。窗口为 UTC 基本格式的半开区间，按实际重叠筛选；DATE/floating 由显式 `timeZone` 解释。结果的 `recurrenceId` 为原实例值，`startInstant`/`endInstant` 为比较用毫秒数，不按移动后的开始时间合并身份。
+
+默认候选预算 100000，包含周期扫描和内部组合，超出即抛错而不返回截断结果。多个 RRULE、EXRULE、RDATE PERIOD、RANGE、未知时区和 DST 歧义明确失败；不编译 VTIMEZONE，不展开 VTODO/VJOURNAL。
+
 ### DAV 条件更新
 
 ```js
@@ -132,7 +148,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 
 ## 当前边界
 
-- 日历增量的完整验收仍在进行，具体进度以任务清单为准。
+- 本地核心功能已验收，差异与证据见任务清单；真实服务、发布及插件接入仍未执行。
 - 保留某项属性不等于完整解释其语义或提供全资源标准认证。
 - 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
