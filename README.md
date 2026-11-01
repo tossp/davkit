@@ -21,7 +21,7 @@ npm run test:package
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
 - `davkit/ical`：`updateEventSummary`、`parseCalendarTime`、`parseCalendarDuration`。
-- `davkit/vcard`：`updateContactName(raw, name)`。
+- `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
 在仓库中构建后可使用上述自引用；其他本地项目需先安装本仓库生成的包。不要将 `npm install davkit` 当作本项目的安装方式。
 
@@ -46,6 +46,24 @@ const editedContact = updateContactName(card, '新显示姓名');
 ```
 
 编辑仅替换指定属性，保留未编辑属性、参数、分组和组件；新值会转义并按 UTF-8 字节折行。事件按 UID 选择；不传 `recurrenceId` 只选主事件，传入时按展开折行后的原始 RECURRENCE-ID 属性值精确选择。联系人姓名指 FN，不自动同步 N。目标必须存在且唯一，联系人限单张 vCard 3.0/4.0；不支持的目标编码或值类型会报错。
+
+### 联系人创建与属性组编辑
+
+```js
+import { buildContact, parseContact, updateContact } from 'davkit/vcard';
+
+const original = buildContact({ name: '合成联系人', uid: 'synthetic-contact',
+  properties: ['N:合成;联系人;;;', 'EMAIL:one@example.invalid', 'EMAIL:two@example.invalid'] });
+const updated = updateContact(original, { name: '新显示姓名',
+  properties: ['work.EMAIL;TYPE=work:new@example.invalid'], removeProperties: ['N'] });
+const contact = parseContact(updated);
+const emailTypes = contact.properties.find(property => property.name === 'EMAIL')?.parameters.get('TYPE');
+```
+
+- `properties` 接收未折行的完整逻辑属性，按基本名整体替换；`removeProperties` 删除对应属性组。未知属性、未编辑二进制、分组和参数保留。
+- 结构化/列表值通过 `rawValue` 读取，不压平；标量 TEXT 才反转义，URI 保持原值。参数是保留列表的 Map，4.0 解码 RFC 6868。
+- 创建默认 4.0 和 UUID，身份明确写为 TEXT；读取缺失 UID 时不补建，普通编辑不能改变 UID/VERSION。不自动推导 N 或刷新 REV。
+- 3.0 要求唯一 FN，4.0 的 `name` 操作首个 FN。未支持的旧编码非身份属性作为不透明原值保留；FN/UID 本身不能解码或新输入编码不支持时明确报错。
 
 ### 时间表示
 
@@ -95,7 +113,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 
 ## 当前边界
 
-- 日历和联系人增量的完整验收仍在进行，具体进度以任务清单为准。
+- 日历增量的完整验收仍在进行，具体进度以任务清单为准。
 - 保留某项属性不等于完整解释其语义或提供全资源标准认证。
 - 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
