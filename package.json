@@ -1,0 +1,42 @@
+{
+  "name": "davkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "独立的 TypeScript DAV、日历与联系人处理库。",
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    "./dav": {
+      "types": "./dist/dav/index.d.ts",
+      "import": "./dist/dav/index.js"
+    },
+    "./ical": {
+      "types": "./dist/ical/index.d.ts",
+      "import": "./dist/ical/index.js"
+    },
+    "./vcard": {
+      "types": "./dist/vcard/index.d.ts",
+      "import": "./dist/vcard/index.js"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:package": "node scripts/verify-package.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}
