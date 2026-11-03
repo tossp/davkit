@@ -142,7 +142,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 
 - 日历：`component`（VEVENT/VTODO/VJOURNAL）、`start`/`end`（基本 UTC 格式、半开窗口）、`uid`（区分大小写精确身份）。提供过滤而未指定组件时默认 VEVENT。
 - 联系人：`uid`（精确身份）、`text`（不区分大小写的 FN 子串），两者求交集。
-- CalDAV UID 子串候选会作最小只读身份核验；未指定 UID 时不解析内容。查询不请求服务端重复展开或修改资源原文。
+- CalDAV UID 子串候选、CardDAV 必需的大小写折叠匹配规则候选均作本地区分大小写的最小身份核验；未指定 UID 时不解析内容。联系人 URI 身份不作 TEXT 反转义，损坏或歧义身份明确报错。查询不请求服务端重复展开。
 
 请求和服务器返回的 href 限同源 HTTP(S)，不能包含 URL 凭据或 fragment；href 按响应地址解析。本阶段拒绝自动重定向，单请求超时 30 秒。失败状态不会报告成功，412 单独抛出冲突错误。没有隐式发现、后台请求、凭据存储或日志输出。
 

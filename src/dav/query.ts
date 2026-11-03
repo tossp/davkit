@@ -31,7 +31,7 @@ export function queryFilter(kind: DavKind, options: DavQueryOptions): string {
     let filters = '';
     if (uid !== undefined) {
       filters += '<x:prop-filter name="UID">' +
-        `<x:text-match collation="i;octet" match-type="equals">${xmlText(uid)}</x:text-match></x:prop-filter>`;
+        `<x:text-match collation="i;unicode-casemap" match-type="equals">${xmlText(uid)}</x:text-match></x:prop-filter>`;
     }
     if (text !== undefined) {
       filters += '<x:prop-filter name="FN">' +
@@ -87,6 +87,32 @@ function xmlText(value: string): string {
   }
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/\r/g, '&#13;');
+}
+
+/** CardDAV's mandatory casemap collation produces candidates, not exact identities. */
+export function hasExactContactUid(raw: string, uid: string): boolean {
+  try {
+    const { root } = parseDocument(raw, 'VCARD');
+    if (root.children.length) throw new Error('Nested vCard components');
+    const version = singleProperty(root, 'VERSION').value;
+    if (version !== '3.0' && version !== '4.0') throw new Error('Unsupported vCard version');
+    const identity = singleProperty(root, 'UID');
+    const type = identity.parameters.get('VALUE');
+    const uri = version === '4.0' && (type === undefined ||
+      (type.length === 1 && type[0]?.toUpperCase() === 'URI'));
+    if (uri) {
+      const charset = identity.parameters.get('CHARSET');
+      if (identity.parameters.has('ENCODING') ||
+          (charset && (charset.length !== 1 || charset[0]?.toUpperCase() !== 'UTF-8'))) {
+        throw new Error('Unsupported vCard UID encoding');
+      }
+    } else assertTextProperty(identity);
+    const value = uri ? identity.value : decodeText(identity.value);
+    if (!value.trim()) throw new Error('Empty UID');
+    return value === uid;
+  } catch {
+    throw new DavProtocolError('Invalid addressbook resource identity');
+  }
 }
 
 /** Explicit UID queries only: read-only identity projection, not business validation. */

@@ -119,14 +119,20 @@ test('CardDAV FN substring has an explicit contains matcher and XML-escaped text
   assert.equal(children(root, CAL, 'filter').length, 0);
 });
 
-test('CardDAV exact UID and FN substring intersect via namespace-correct allof XML', async (t) => {
-  const raw = 'SYNTHETIC-NON-VCARD: kept as returned';
-  const f = await fixture(t, (_req, res) => res.writeHead(207).end(multi(row('one.vcf', data(raw, 'addressbook')))));
+test('CardDAV UID and FN intersect using a required collation without retries', async (t) => {
   const uid = `uid<&>"'🙂`;
+  const raw = `BEGIN:VCARD\r\nVERSION:4.0\r\nUID;VALUE=text:${uid}\r\nEND:VCARD\r\n`;
+  const f = await fixture(t, (req, res) => {
+    const props = children(one(xml(req.body), CARD, 'filter'), CARD, 'prop-filter');
+    const uidProp = props.find(prop => prop.getAttribute('name') === 'UID');
+    if (one(uidProp, CARD, 'text-match').getAttribute('collation') !== 'i;unicode-casemap') {
+      res.writeHead(403).end();
+    } else res.writeHead(207).end(multi(row('one.vcf', data(raw, 'addressbook'))));
+  });
   const text = `FN<&>"'🙂`;
   for (const options of [{ uid, text }, { uid }]) {
     const result = await f.client.query('/books/', 'addressbook', options);
-    assert.equal(result[0].data, raw, 'CardDAV server equals does not require local content parsing');
+    assert.equal(result[0].data, raw.replace(/\r\n/g, '\n'), 'identity projection does not require FN or modify data');
     const root = xml(f.requests.at(-1).body);
     assert.equal(root.namespaceURI, CARD);
     const filter = one(root, CARD, 'filter');
@@ -136,7 +142,7 @@ test('CardDAV exact UID and FN substring intersect via namespace-correct allof X
     const uidProp = props.find((prop) => prop.getAttribute('name') === 'UID');
     assert.ok(uidProp);
     const uidMatch = one(uidProp, CARD, 'text-match');
-    assert.equal(uidMatch.getAttribute('collation'), 'i;octet');
+    assert.equal(uidMatch.getAttribute('collation'), 'i;unicode-casemap');
     assert.equal(uidMatch.getAttribute('match-type'), 'equals');
     assert.equal(uidMatch.textContent, uid);
     if (options.text !== undefined) {
@@ -147,6 +153,54 @@ test('CardDAV exact UID and FN substring intersect via namespace-correct allof X
       assert.equal(fnMatch.getAttribute('match-type'), 'contains');
       assert.equal(fnMatch.textContent, text);
     }
+  }
+  assert.equal(f.requests.length, 2, 'one request per query, no capability probes or retries');
+});
+
+test('CardDAV UID refinement excludes case variants and substrings across vCard TEXT versions', async t => {
+  const uid = 'abc,def;ghi\\j';
+  const card = (version, property) => `BEGIN:VCARD\r\nVERSION:${version}\r\n${property}\r\nEND:VCARD\r\n`;
+  const raws = [
+    card('3.0', 'UID:prefix-abc\\,def\\;ghi\\\\j-suffix'),
+    card('3.0', 'UID:ABC\\,def\\;ghi\\\\j'),
+    card('3.0', 'UID:abc\\,de\r\n f\\;ghi\\\\j'),
+    card('4.0', 'UID;VALUE=text:abc\\,def\\;ghi\\\\j'),
+  ];
+  const f = await fixture(t, (_req, res) => res.writeHead(207).end(multi(
+    raws.map((raw, i) => row(`item${i}.vcf`, data(raw, 'addressbook'))).join(''))));
+  const result = await f.client.query('/books/', 'addressbook', { uid });
+  assert.deepEqual(result.map(resource => resource.url), [`${f.origin}/books/item2.vcf`, `${f.origin}/books/item3.vcf`]);
+  assert.equal(result[0].data, raws[2].replace(/\r\n/g, '\n'));
+});
+
+test('CardDAV 4.0 URI identity is literal while explicit TEXT identity is decoded', async t => {
+  for (const prefix of ['UID', 'UID;VALUE=uri', 'UID;CHARSET=UTF-8;VALUE=URI']) {
+    const uid = 'urn:synthetic:AbC%2fpart\\nraw';
+    const card = value => `BEGIN:VCARD\r\nVERSION:4.0\r\n${prefix}:${value}\r\nFN;VALUE=INTEGER:7\r\nEND:VCARD\r\n`;
+    const raws = [card(uid.toLowerCase()), card(uid)];
+    const f = await fixture(t, (_req, res) => res.writeHead(207).end(multi(
+      raws.map((raw, i) => row(`item${i}.vcf`, data(raw, 'addressbook'))).join(''))));
+    const result = await f.client.query('/books/', 'addressbook', { uid });
+    assert.deepEqual(result.map(resource => resource.url), [`${f.origin}/books/item1.vcf`]);
+  }
+});
+
+test('CardDAV explicit UID projection rejects invalid identities without leaking or partial results', async t => {
+  const good = 'BEGIN:VCARD\r\nVERSION:4.0\r\nUID:exact\r\nEND:VCARD\r\n';
+  const cases = [
+    good.replace('END:VCARD', 'X-PRIVATE:SYNTHETIC-PRIVATE'), good + good,
+    good.replace('VERSION:4.0', 'VERSION:2.1'), good.replace('VERSION:4.0\r\n', ''),
+    good.replace('UID:exact', 'UID:exact\r\nUID:SYNTHETIC-PRIVATE'),
+    good.replace('UID:exact', 'X-PRIVATE:SYNTHETIC-PRIVATE'), good.replace('UID:exact', 'UID:  '),
+    ...['VALUE=INTEGER', 'VALUE=URI,TEXT', 'ENCODING=B', 'CHARSET=PRIVATE'].map(parameter =>
+      good.replace('UID:exact', `UID;${parameter}:exact`)),
+    good.replace('4.0', '3.0').replace('UID:exact', 'UID;VALUE=URI:exact'),
+  ];
+  for (const raw of cases) {
+    const f = await fixture(t, (_req, res) => res.writeHead(207).end(multi(
+      row('good.vcf', data(good, 'addressbook')) + row('bad.vcf', data(raw, 'addressbook')))));
+    await assert.rejects(f.client.query('/books/', 'addressbook', { uid: 'exact' }), error =>
+      error instanceof DavProtocolError && error.message === 'Invalid addressbook resource identity' && error.cause === undefined);
   }
 });
 

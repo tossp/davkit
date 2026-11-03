@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { DavConflictError, DavError, DavProtocolError } from './errors.js';
 import { CALDAV, CARDDAV, DAV, child, children, parseMultistatus, property } from './xml.js';
 import type { DavResponse } from './xml.js';
-import { hasExactUid, queryFilter } from './query.js';
+import { hasExactContactUid, hasExactUid, queryFilter } from './query.js';
 import type { DavQueryOptions } from './query.js';
 
 export type { DavComponent, DavQueryOptions } from './query.js';
@@ -111,8 +111,10 @@ export class DavClient {
     // Validate every response before filtering, so a later failed resource
     // cannot be hidden by an earlier matching UID.
     const uid = options.uid;
-    return !calendar || uid === undefined ? resources : resources.filter((resource) =>
-      hasExactUid(resource.data, options.component ?? 'VEVENT', uid));
+    if (uid === undefined) return resources;
+    return resources.filter(resource => calendar
+      ? hasExactUid(resource.data, options.component ?? 'VEVENT', uid)
+      : hasExactContactUid(resource.data, uid));
   }
 
   async get(url: string): Promise<DavResource> {
