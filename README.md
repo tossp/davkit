@@ -138,7 +138,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 
 `discover('calendar' | 'addressbook')` 支持 principal/home-set、直接集合和调用方提供的集合根，不猜测提供商路径。`get(url)` 返回文本、ETag 和内容类型。`create(url, data, contentType)` 使用 `If-None-Match: *`，`update(url, data, etag, contentType)` 和 `delete(url, etag)` 只接受单个强 ETag 并使用 `If-Match`；通配符 `*`、弱标签 `W/"..."`、标签列表和非法格式会在请求前抛 `TypeError`。创建和更新返回新 ETag 或 `null`；删除仅接受已完成的 200/204。下一次操作应重新读取资源，缺失或弱 ETag 不能作为条件更新或删除的版本凭证。
 
-`query(collectionUrl, kind, options?)` 返回原始内容，可组合以下过滤条件：
+`query(collectionUrl, kind, options?)` 返回 XML 解码后的资源文本，CR/CRLF 可能按 XML 规则规范化为 LF；不保证源文本行尾不变。需要保留源文本的编辑流程应先 `get(resource.url)`，再用 GET 返回的文本和 ETag 编辑、条件写回。可组合以下过滤条件：
 
 - 日历：`component`（VEVENT/VTODO/VJOURNAL）、`start`/`end`（基本 UTC 格式、半开窗口）、`uid`（区分大小写精确身份）。提供过滤而未指定组件时默认 VEVENT。
 - 联系人：`uid`（精确身份）、`text`（不区分大小写的 FN 子串），两者求交集。

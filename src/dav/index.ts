@@ -27,6 +27,7 @@ export interface DavResource {
   url: string;
   etag: string | null;
   contentType: string | null;
+  /** GET response text, or XML-decoded REPORT data with normalized line endings. */
   data: string;
 }
 
@@ -88,6 +89,7 @@ export class DavClient {
     return [...collections.values()];
   }
 
+  /** REPORT data is XML-decoded; use get() before source-preserving edits. */
   async query(collectionUrl: string, kind: DavKind, options: DavQueryOptions = {}): Promise<DavResource[]> {
     const filter = queryFilter(kind, options);
     options = { ...options };
@@ -117,6 +119,7 @@ export class DavClient {
       : hasExactContactUid(resource.data, uid));
   }
 
+  /** Read resource text directly, without XML line-ending normalization. */
   async get(url: string): Promise<DavResource> {
     const response = await this.#request('GET', url, {}, undefined, [200]);
     return {

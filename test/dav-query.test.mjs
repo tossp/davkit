@@ -4,6 +4,8 @@ import http from 'node:http';
 import test from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
 import { DavClient, DavConflictError, DavError, DavProtocolError } from '../dist/dav/index.js';
+import { updateEventSummary } from '../dist/ical/index.js';
+import { updateContactName } from '../dist/vcard/index.js';
 
 const DAV = 'DAV:';
 const CAL = 'urn:ietf:params:xml:ns:caldav';
@@ -117,6 +119,31 @@ test('CardDAV FN substring has an explicit contains matcher and XML-escaped text
   assert.equal(match.getAttribute('collation'), 'i;unicode-casemap');
   assert.equal(match.textContent, text);
   assert.equal(children(root, CAL, 'filter').length, 0);
+});
+
+test('GET supplies source text for preservation-sensitive edits after XML-normalized queries', async t => {
+  for (const kind of ['calendar', 'addressbook']) {
+    const opaque = 'X-OPAQUE:keep\r\n folded';
+    const raw = kind === 'calendar'
+      ? calendar('synthetic').replace('END:VEVENT', `SUMMARY:old\r\n${opaque}\r\nEND:VEVENT`)
+      : `BEGIN:VCARD\r\nVERSION:4.0\r\nFN:old\r\n${opaque}\r\nEND:VCARD\r\n`;
+    const f = await fixture(t, (req, res) => {
+      if (req.method === 'REPORT') res.writeHead(207).end(multi(row('/item', data(raw, kind))));
+      else if (req.method === 'GET') res.writeHead(200, { ETag: '"v2"' }).end(raw);
+      else res.writeHead(204).end();
+    });
+    const [listed] = await f.client.query('/collection/', kind);
+    assert.equal(listed.data, raw.replace(/\r\n/g, '\n'));
+    const source = await f.client.get(listed.url);
+    assert.equal(source.data, raw);
+    const changed = kind === 'calendar'
+      ? updateEventSummary(source.data, { uid: 'synthetic' }, 'new')
+      : updateContactName(source.data, 'new');
+    await f.client.update(source.url, changed, source.etag, kind === 'calendar' ? 'text/calendar' : 'text/vcard');
+    assert.equal(f.requests.at(-1).body, raw.replace(kind === 'calendar' ? 'SUMMARY:old' : 'FN:old',
+      kind === 'calendar' ? 'SUMMARY:new' : 'FN:new'));
+    assert.equal(f.requests.at(-1).headers['if-match'], '"v2"', 'write uses the GET version, not the earlier REPORT version');
+  }
 });
 
 test('CardDAV UID and FN intersect using a required collation without retries', async (t) => {
