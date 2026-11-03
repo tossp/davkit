@@ -117,6 +117,23 @@ function validateComponent(component: Component): void {
   } else if (end || due || duration) {
     throw new Error('VJOURNAL does not support DTEND, DUE or DURATION');
   }
+  if (component.name !== 'VJOURNAL') {
+    const endName = component.name === 'VEVENT' ? 'DTEND' : 'DUE';
+    const hasEnd = (component.name === 'VEVENT' ? end : due) || (start && duration);
+    for (const alarm of component.children.filter(child => child.name === 'VALARM')) {
+      // Check known relative triggers without reinterpreting opaque stored alarms.
+      for (const trigger of properties(alarm, 'TRIGGER')) {
+        if ((parameter(trigger, 'VALUE')?.toUpperCase() ?? 'DURATION') !== 'DURATION') continue;
+        const related = parameter(trigger, 'RELATED')?.toUpperCase() ?? 'START';
+        if (related === 'START' && !start) {
+          throw new Error('Relative START TRIGGER requires DTSTART');
+        }
+        if (related === 'END' && !hasEnd) {
+          throw new Error(`Relative END TRIGGER requires ${endName} or DTSTART with DURATION`);
+        }
+      }
+    }
+  }
 }
 
 /** Validate supported business fields on the final whole resource, permitting explicit repair. */

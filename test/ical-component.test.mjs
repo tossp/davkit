@@ -269,7 +269,7 @@ test('alarms are kept, replaced or cleared only when explicitly requested', () =
   assert.equal(first(replaced).alarms.length, 2);
   assert.equal(first(updateCalendarComponent(replaced, selector, { alarms: [] })).alarms.length, 0);
   for (const kind of ['VEVENT', 'VTODO']) {
-    const built = buildCalendarComponent({ kind, properties: kind === 'VEVENT' ? ['DTSTART:20261102T090000Z'] : [], alarms: [display] });
+    const built = buildCalendarComponent({ kind, properties: ['DTSTART:20261102T090000Z'], alarms: [display] });
     assert.equal(first(built).alarms.length, 1);
   }
   const journal = calendar(component('VJOURNAL', 'journal', [unknown]));

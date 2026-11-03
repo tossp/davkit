@@ -81,7 +81,7 @@ const resource = parseCalendar(updated);
 - `kind` 支持 VEVENT、VTODO、VJOURNAL。结构读取保留完整属性、原文、时区和提醒，坏业务日期仍可检查；它不是时间投影或全规范验证器。
 - 完整逻辑属性通过 `properties` 按基本名整体替换，`removeProperties` 删除；`summary`/`description`/`location`/`status` 接受 `null` 删除。普通编辑不能改变 UID/RECURRENCE-ID。
 - 未指定 `recurrenceId` 只选择主件；通用入口可用裸值或完整逻辑属性行选择已有例外，歧义时报错。结构结果的 `recurrenceId` 是完整逻辑行；不支持 RANGE 编辑或隐式创建例外。
-- 提醒未提供则保留、空集合则清空；VEVENT/VTODO 可整体替换。新 DISPLAY 提醒校验 ACTION、TRIGGER 和 DESCRIPTION；不提供提醒调度或所有 ACTION 的完整语义验证。
+- 提醒未提供则保留、空集合则清空；VEVENT/VTODO 可整体替换。新 DISPLAY 提醒校验 ACTION、TRIGGER 和 DESCRIPTION；新建及实际通用写入检查相对提醒所需的 DTSTART、DTEND/DUE 或 DTSTART+DURATION，删除时间属性时须同步修复或清空依赖提醒。不提供提醒调度或所有 ACTION 的完整语义验证。
 - 创建默认生成 UUID 和 UTC DTSTAMP。实际通用写入验证整份资源已支持字段，要求唯一 UTC DTSTAMP 和显式 DTEND 严格晚于 DTSTART；可用完整属性修复，不自动刷新修订元数据。无改动返回原文，旧标题入口行为不变。
 
 ### 时间表示
