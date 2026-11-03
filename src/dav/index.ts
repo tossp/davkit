@@ -132,12 +132,12 @@ export class DavClient {
   }
 
   async update(url: string, data: string, etag: string, contentType: string): Promise<string | null> {
-    if (!etag.trim()) throw new TypeError('Updating a resource requires an ETag');
+    requireStrongEtag(etag);
     return this.#put(url, data, contentType, { 'If-Match': etag });
   }
 
   async delete(url: string, etag: string): Promise<void> {
-    if (typeof etag !== 'string' || !etag.trim()) throw new TypeError('Deleting a resource requires an ETag');
+    requireStrongEtag(etag);
     const response = await this.#request('DELETE', url, { 'If-Match': etag }, undefined, [200, 204]);
     await this.#discard(response);
   }
@@ -212,4 +212,10 @@ export class DavClient {
       // Cleanup must not replace a known HTTP status or a successful write.
     }
   }
+}
+
+function requireStrongEtag(etag: string): void {
+  const match = typeof etag === 'string' && /^"[\x21\x23-\x7e\x80-\xff]*"$/.exec(etag);
+  // Compare the full match because JavaScript's $ can precede a final newline.
+  if (!match || match[0] !== etag) throw new TypeError('Conditional writes require a single strong ETag');
 }

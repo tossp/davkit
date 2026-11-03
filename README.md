@@ -136,7 +136,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 }
 ```
 
-`discover('calendar' | 'addressbook')` 支持 principal/home-set、直接集合和调用方提供的集合根，不猜测提供商路径。`get(url)` 返回文本、ETag 和内容类型。`create(url, data, contentType)` 使用 `If-None-Match: *`，`update(url, data, etag, contentType)` 和 `delete(url, etag)` 使用 `If-Match`。创建和更新返回新 ETag 或 `null`；删除仅接受已完成的 200/204。下一次操作应重新读取资源，不能将缺失 ETag 当成无条件写入许可。
+`discover('calendar' | 'addressbook')` 支持 principal/home-set、直接集合和调用方提供的集合根，不猜测提供商路径。`get(url)` 返回文本、ETag 和内容类型。`create(url, data, contentType)` 使用 `If-None-Match: *`，`update(url, data, etag, contentType)` 和 `delete(url, etag)` 只接受单个强 ETag 并使用 `If-Match`；通配符 `*`、弱标签 `W/"..."`、标签列表和非法格式会在请求前抛 `TypeError`。创建和更新返回新 ETag 或 `null`；删除仅接受已完成的 200/204。下一次操作应重新读取资源，缺失或弱 ETag 不能作为条件更新或删除的版本凭证。
 
 `query(collectionUrl, kind, options?)` 返回原始内容，可组合以下过滤条件：
 
