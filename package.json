@@ -1,9 +1,23 @@
 {
   "name": "davkit",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "独立的 TypeScript DAV、日历与联系人处理库。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tossp/davkit.git"
+  },
+  "homepage": "https://github.com/tossp/davkit#readme",
+  "bugs": {
+    "url": "https://github.com/tossp/davkit/issues"
+  },
+  "keywords": ["dav", "caldav", "carddav", "icalendar", "vcard"],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "engines": {
     "node": ">=24"
   },

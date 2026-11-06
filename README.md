@@ -2,7 +2,7 @@
 
 独立的 TypeScript DAV、日历与联系人处理库。一个 npm 包，划分为 DAV 通信、iCalendar 和 vCard 三个模块，不依赖 Pi 或 MCP。
 
-阶段三核心功能已通过本地验收；仍为 `private` 开发包，未发布 npm。当前不代表完整标准兼容或真实服务验收。
+阶段三核心功能已通过本地验收；当前准备 `davkit@0.1.0-rc.0`，仍保留 `private` 禁止发布标记，尚未发布 npm。当前不代表完整标准兼容或真实服务验收。
 
 ## 本地开发
 
@@ -32,10 +32,18 @@ npm run test:package -- artifacts
 在其他消费者项目中安装，路径替换为实际下载或构建出的包：
 
 ```sh
-npm install /path/to/davkit-0.0.0.tgz
+npm install /path/to/davkit-0.1.0-rc.0.tgz
 ```
 
-当前仍为 `0.0.0`、`private` 开发包；正式版本和发布许可证另行确认。
+## npm 发布准备
+
+- 目标包名为 **`davkit`**，三个导入路径保持不变；尚未成功注册，不把 registry 返回 404 当作包名或权限保证。
+- 首包计划以一次性短期授权发布 `0.1.0-rc.0` 到 `next`，之后由 GitHub CI 使用 OIDC 发布 `0.1.0` 到 `latest`。只有从 npm registry 安装验收后，才说明 npm 交付已完成；当前不能将 `npm install davkit` 作为已可用的安装方式。
+- 已准备 [Publish npm 工作流](.github/workflows/publish.yml)，仅 `v*` 标签触发，要求标签与版本一致、解除禁止发布标记，并通过类型检查、测试及干净安装；发布 job 下载同次构建的已验证 `.tgz`，不重新打包，不配置长期 npm key。
+- 操作者需在首包存在后配置 Trusted Publisher：`tossp` / `davkit` / `publish.yml`，环境名留空，明确允许 `npm publish`。普通 main/PR 的 Package 工作流仍只构建，不发布。
+- 当前 `license: UNLICENSED` 只是私有/未发布阶段的保守占位。正式授权条款及版权主体未定前保留 `private: true`；保留所有权利不等于开放公众使用。公开 npm 包中的 JavaScript 可被下载，私有源码仓库不隐藏其分发内容，也不提供 npm provenance。
+
+范围、临时授权安全要求、两阶段发布及注册表验收见 [执行计划](docs/C00.执行计划.md#2026-11-06-npm-首包与可信发布准备)。
 
 ## 当前入口
 
@@ -172,7 +180,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 - 保留某项属性不等于完整解释其语义或提供全资源标准认证。
 - 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
-- 本项目发布许可证尚待确认；参考来源及必要许可见 [来源声明](THIRD_PARTY_NOTICES.md)。
+- 本项目最终发布授权条款及版权主体尚待确认；`UNLICENSED` 不代表已发布或已授予公众使用权，参考来源及必要许可见 [来源声明](THIRD_PARTY_NOTICES.md)。
 
 ## 开发入口
 

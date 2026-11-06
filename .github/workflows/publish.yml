@@ -1,0 +1,73 @@
+name: Publish npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      channel: ${{ steps.release.outputs.channel }}
+      artifact-id: ${{ steps.package.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check release metadata
+        id: release
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const metadata = JSON.parse(readFileSync('package.json', 'utf8'));
+          assert.equal(metadata.name, 'davkit');
+          assert.notEqual(metadata.private, true, 'Publishing remains blocked until licensing is confirmed');
+          assert.equal(process.env.GITHUB_REF_NAME, `v${metadata.version}`, 'Tag and package version must match');
+          appendFileSync(process.env.GITHUB_OUTPUT, `channel=${metadata.version.includes('-') ? 'next' : 'latest'}\n`);
+          JS
+      - name: Install dependencies
+        run: npm ci --registry=https://registry.npmjs.org
+      - name: Check types
+        run: npm run check
+      - name: Test
+        run: npm test
+      - name: Verify and retain installation package
+        run: npm run test:package -- artifacts
+      - uses: actions/upload-artifact@v7
+        id: package
+        with:
+          name: npm-package-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*.tgz
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          path: artifacts
+      - name: Publish verified package with OIDC
+        env:
+          DIST_TAG: ${{ needs.verify.outputs.channel }}
+        run: npm publish ./artifacts/*.tgz --ignore-scripts --registry=https://registry.npmjs.org --access public --tag "$DIST_TAG"
