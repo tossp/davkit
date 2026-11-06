@@ -19,9 +19,9 @@ npm run test:package
 
 ## GitHub CI 构建包
 
-已配置 [Package 工作流](.github/workflows/package.yml)：主分支推送、面向主分支的 PR 或手动触发后，使用 Node.js 24 运行类型检查、全仓测试和干净消费者安装验证，全部成功才上传同一个已验证的 `.tgz`。目标 GitHub 仓库尚未确定，远程 CI 尚未验收。
+已配置 [Package 工作流](.github/workflows/package.yml)：主分支推送、面向主分支的 PR 或手动触发后，使用 Node.js 24 运行类型检查、全仓测试和干净消费者安装验证，全部成功才上传同一个已验证的 `.tgz`。仓库为私有的 `tossp/davkit`；首次远程 CI 构建及下载产物的干净安装已验收。
 
-构建产物名称包含提交 SHA、运行 ID 和尝试次数，保存 30 天。未来可登录 GitHub，从对应 Actions 运行页的 Artifacts 中下载并解压，再安装其中的包；这不是匿名永久下载，也不是 npm、GitHub Packages 或 Release 发布。
+构建产物名称包含提交 SHA、运行 ID 和尝试次数，保存 30 天。可登录 GitHub，从对应 Actions 运行页的 Artifacts 中下载并解压，再安装其中的包；这不是匿名永久下载，也不是 npm、GitHub Packages 或 Release 发布。
 
 本地复现并保留通过验证的安装包：
 
