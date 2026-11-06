@@ -2,7 +2,7 @@
 
 独立的 TypeScript DAV、日历与联系人处理库。一个 npm 包，划分为 DAV 通信、iCalendar 和 vCard 三个模块，不依赖 Pi 或 MCP。
 
-阶段三核心功能已通过本地验收；首版候选为 `davkit@0.1.0-rc.0`，采用 [MIT 许可证](LICENSE)。当前不代表完整标准兼容或真实服务验收，注册表与 OIDC 发布状态见任务清单。
+核心功能已通过自动测试及打包安装验证，采用 [MIT 许可证](LICENSE)。npm 正式版本通过 GitHub CI OIDC 发布，实际发布证据见任务清单；当前不代表完整标准兼容或真实服务验收。
 
 ## 本地开发
 
@@ -32,16 +32,18 @@ npm run test:package -- artifacts
 在其他消费者项目中安装，路径替换为实际下载或构建出的包：
 
 ```sh
-npm install /path/to/davkit-0.1.0-rc.0.tgz
+npm install /path/to/davkit-0.1.0.tgz
 ```
 
 ## npm 安装与发布
 
-包名为 **`davkit`**，三个导入路径保持不变。预发布版本显式安装：
+包名为 **`davkit`**，三个导入路径保持不变。正式版发布到 `latest` 后，常规安装方式为：
 
 ```sh
-npm install davkit@0.1.0-rc.0
+npm install davkit
 ```
+
+如需已发布的预览版，可显式安装 `davkit@0.1.0-rc.0`。
 
 - 首包以一次性短期授权发布 `0.1.0-rc.0` 到 `next`，之后由 GitHub CI 使用 OIDC 发布 `0.1.0` 到 `latest`。只有从 npm registry 安装验收后，才说明对应 npm 交付已完成；预发布阶段不依赖 `latest`。
 - 已准备 [Publish npm 工作流](.github/workflows/publish.yml)，仅 `v*` 标签触发，要求标签与版本一致、包未标记 private，并通过类型检查、测试及干净安装；发布 job 下载同次构建的已验证 `.tgz`，不重新打包，不配置长期 npm key。
