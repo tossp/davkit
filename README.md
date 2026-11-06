@@ -37,7 +37,7 @@ npm install /path/to/davkit-0.1.0.tgz
 
 ## npm 安装与发布
 
-包名为 **`davkit`**，三个导入路径保持不变。正式版发布到 `latest` 后，常规安装方式为：
+包名为 **`davkit`**，三个导入路径保持不变。安装当前正式版：
 
 ```sh
 npm install davkit
