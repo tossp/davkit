@@ -2,7 +2,7 @@
 
 独立的 TypeScript DAV、日历与联系人处理库。一个 npm 包，划分为 DAV 通信、iCalendar 和 vCard 三个模块，不依赖 Pi 或 MCP。
 
-阶段三核心功能已通过本地验收；当前准备 `davkit@0.1.0-rc.0`，仍保留 `private` 禁止发布标记，尚未发布 npm。当前不代表完整标准兼容或真实服务验收。
+阶段三核心功能已通过本地验收；首版候选为 `davkit@0.1.0-rc.0`，采用 [MIT 许可证](LICENSE)。当前不代表完整标准兼容或真实服务验收，注册表与 OIDC 发布状态见任务清单。
 
 ## 本地开发
 
@@ -35,13 +35,18 @@ npm run test:package -- artifacts
 npm install /path/to/davkit-0.1.0-rc.0.tgz
 ```
 
-## npm 发布准备
+## npm 安装与发布
 
-- 目标包名为 **`davkit`**，三个导入路径保持不变；尚未成功注册，不把 registry 返回 404 当作包名或权限保证。
-- 首包计划以一次性短期授权发布 `0.1.0-rc.0` 到 `next`，之后由 GitHub CI 使用 OIDC 发布 `0.1.0` 到 `latest`。只有从 npm registry 安装验收后，才说明 npm 交付已完成；当前不能将 `npm install davkit` 作为已可用的安装方式。
-- 已准备 [Publish npm 工作流](.github/workflows/publish.yml)，仅 `v*` 标签触发，要求标签与版本一致、解除禁止发布标记，并通过类型检查、测试及干净安装；发布 job 下载同次构建的已验证 `.tgz`，不重新打包，不配置长期 npm key。
+包名为 **`davkit`**，三个导入路径保持不变。预发布版本显式安装：
+
+```sh
+npm install davkit@0.1.0-rc.0
+```
+
+- 首包以一次性短期授权发布 `0.1.0-rc.0` 到 `next`，之后由 GitHub CI 使用 OIDC 发布 `0.1.0` 到 `latest`。只有从 npm registry 安装验收后，才说明对应 npm 交付已完成；预发布阶段不依赖 `latest`。
+- 已准备 [Publish npm 工作流](.github/workflows/publish.yml)，仅 `v*` 标签触发，要求标签与版本一致、包未标记 private，并通过类型检查、测试及干净安装；发布 job 下载同次构建的已验证 `.tgz`，不重新打包，不配置长期 npm key。
 - 操作者需在首包存在后配置 Trusted Publisher：`tossp` / `davkit` / `publish.yml`，环境名留空，明确允许 `npm publish`。普通 main/PR 的 Package 工作流仍只构建，不发布。
-- 当前 `license: UNLICENSED` 只是私有/未发布阶段的保守占位。正式授权条款及版权主体未定前保留 `private: true`；保留所有权利不等于开放公众使用。公开 npm 包中的 JavaScript 可被下载，私有源码仓库不隐藏其分发内容，也不提供 npm provenance。
+- 采用 MIT 许可，随包保留本项目 LICENSE 和第三方来源声明。公开 npm 包中的 JavaScript 可被下载，私有源码仓库不隐藏其分发内容，也不提供 npm provenance。
 
 范围、临时授权安全要求、两阶段发布及注册表验收见 [执行计划](docs/C00.执行计划.md#2026-11-06-npm-首包与可信发布准备)。
 
@@ -51,7 +56,7 @@ npm install /path/to/davkit-0.1.0-rc.0.tgz
 - `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
 - `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
-在仓库中构建后可使用上述自引用；其他本地项目需先安装本仓库生成的包。不要将 `npm install davkit` 当作本项目的安装方式。
+在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。
 
 ### 内容编辑（无网络访问）
 
@@ -180,7 +185,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 - 保留某项属性不等于完整解释其语义或提供全资源标准认证。
 - 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
-- 本项目最终发布授权条款及版权主体尚待确认；`UNLICENSED` 不代表已发布或已授予公众使用权，参考来源及必要许可见 [来源声明](THIRD_PARTY_NOTICES.md)。
+- 本项目使用 [MIT 许可证](LICENSE)，第三方版权及必要许可见 [来源声明](THIRD_PARTY_NOTICES.md)。
 
 ## 开发入口
 

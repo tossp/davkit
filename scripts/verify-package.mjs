@@ -24,6 +24,7 @@ try {
     assert.ok(files.includes(`dist/${module}/index.js`));
     assert.ok(files.includes(`dist/${module}/index.d.ts`));
   }
+  assert.ok(files.includes('LICENSE'));
   assert.ok(files.includes('THIRD_PARTY_NOTICES.md'));
   assert.ok(!files.some(path => /^(src|test|docs|scripts)\//.test(path)));
   const consumer = join(temporary, 'consumer');

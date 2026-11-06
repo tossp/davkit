@@ -2,7 +2,7 @@
 
 ## dav-mcp
 
-本项目的 DAV 与内容编辑行为、部分测试场景参考并改写自本地 dav-mcp 核心，参考版本为 c57f624a5c1a26dd0608be6108d775ccb35e32d5。来源对象为 github.com/nikita-popov/dav-mcp，参考范围限 internal/dav、internal/ical、internal/vcard；不包含 MCP 层、配置或真实数据。以下保留该来源的完整许可。此声明不构成本项目自身发布许可证的决定。
+本项目的 DAV 与内容编辑行为、部分测试场景参考并改写自本地 dav-mcp 核心，参考版本为 c57f624a5c1a26dd0608be6108d775ccb35e32d5。来源对象为 github.com/nikita-popov/dav-mcp，参考范围限 internal/dav、internal/ical、internal/vcard；不包含 MCP 层、配置或真实数据。以下保留该来源的完整许可。本项目自身采用 MIT 许可证，见 LICENSE；本声明保留上游版权及完整许可，不将其版权归本项目所有。
 
 ```text
 MIT License
