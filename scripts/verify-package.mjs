@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,6 +102,11 @@ try {
   `);
   run(join(consumer, 'node_modules', '.bin', 'tsc'), ['--noEmit', '--strict', '--target', 'ES2023',
     '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--types', 'node', 'usage.ts'], consumer);
+  if (process.argv[2]) {
+    const output = resolve(root, process.argv[2]);
+    mkdirSync(output, { recursive: true });
+    copyFileSync(join(temporary, packed.filename), join(output, packed.filename));
+  }
   console.log(`Package smoke passed: ${files.length} files; three runtime exports and clean consumer types.`);
 } finally {
   rmSync(temporary, { recursive: true, force: true });

@@ -1,0 +1,38 @@
+name: Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --registry=https://registry.npmjs.org
+      - name: Check types
+        run: npm run check
+      - name: Test
+        run: npm test
+      - name: Verify and retain installation package
+        run: npm run test:package -- artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: davkit-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*.tgz
+          if-no-files-found: error
+          retention-days: 30

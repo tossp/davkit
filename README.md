@@ -17,6 +17,26 @@ npm run test:package
 
 `test:package` 构建并打包到临时目录，以干净消费者安装验证三个运行入口与类型声明，结束后清理该临时目录。它会从 npm registry 安装包依赖和开发工具，不访问 DAV 服务。
 
+## GitHub CI 构建包
+
+已配置 [Package 工作流](.github/workflows/package.yml)：主分支推送、面向主分支的 PR 或手动触发后，使用 Node.js 24 运行类型检查、全仓测试和干净消费者安装验证，全部成功才上传同一个已验证的 `.tgz`。目标 GitHub 仓库尚未确定，远程 CI 尚未验收。
+
+构建产物名称包含提交 SHA、运行 ID 和尝试次数，保存 30 天。未来可登录 GitHub，从对应 Actions 运行页的 Artifacts 中下载并解压，再安装其中的包；这不是匿名永久下载，也不是 npm、GitHub Packages 或 Release 发布。
+
+本地复现并保留通过验证的安装包：
+
+```sh
+npm run test:package -- artifacts
+```
+
+在其他消费者项目中安装，路径替换为实际下载或构建出的包：
+
+```sh
+npm install /path/to/davkit-0.0.0.tgz
+```
+
+当前仍为 `0.0.0`、`private` 开发包；正式版本和发布许可证另行确认。
+
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
