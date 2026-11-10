@@ -32,7 +32,7 @@ npm run test:package -- artifacts
 在其他消费者项目中安装，路径替换为实际下载或构建出的包：
 
 ```sh
-npm install /path/to/davkit-0.1.0.tgz
+npm install /path/to/davkit-0.2.0.tgz
 ```
 
 ## npm 安装与发布
@@ -58,7 +58,7 @@ npm install davkit
 - `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`assertCalendarResourceIdentity`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
 - `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
-在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。2026-11-10 补充的时间标量、联系人首值/解码投影及整资源身份守卫目前仅在工作区实现，尚未发布；已发布的 0.1.0 不包含这些增量。
+在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。时间标量、联系人首值/解码投影及整资源身份守卫从 0.2.0 起提供，0.1.0 不包含这些增量；实际发布验收状态见任务清单。
 
 ### 内容编辑（无网络访问）
 
@@ -231,7 +231,7 @@ async function renameEvent(baseUrl, resourceUrl, uid, summary) {
 
 ## 当前边界
 
-- 本地核心功能已验收，差异与证据见任务清单；真实服务、发布及插件接入仍未执行。
+- 本地核心功能已验收，发布状态、差异与证据见任务清单；本库未独立验收真实服务及插件接入。
 - 保留某项属性不等于完整解释其语义或提供全资源标准认证。
 - 未实现 DAV 增量同步、重定向恢复和其他认证方式。
 - 自动验证仅使用合成内容和本地 HTTP 服务；尚无真实服务、插件或生产验收。
