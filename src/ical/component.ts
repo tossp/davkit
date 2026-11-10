@@ -11,6 +11,8 @@ import { isCalendarKind } from './model.js';
 import type { CalendarComponentKind } from './model.js';
 import { identity, propertyGroups, removalName } from './properties.js';
 import { validateCalendarWrite } from './validation.js';
+import { calendarTimeEdits } from './time-edit.js';
+import type { CalendarTimeEdit } from './time-edit.js';
 
 export interface BuildCalendarComponentOptions {
   kind: CalendarComponentKind;
@@ -31,6 +33,12 @@ export interface CalendarComponentEdit {
   description?: string | null;
   location?: string | null;
   status?: string | null;
+  /** DTSTART, including the date of a VJOURNAL. Strings retain the existing time form. */
+  start?: CalendarTimeEdit;
+  /** VEVENT DTEND. */
+  end?: CalendarTimeEdit;
+  /** VTODO DUE. */
+  due?: CalendarTimeEdit;
   properties?: string[];
   removeProperties?: string[];
   alarms?: string[];
@@ -111,12 +119,21 @@ export function updateCalendarComponent(
   ];
   const changedScalars = new Map(scalars.filter((entry): entry is [string, string | null] =>
     entry[1] !== undefined));
-  for (const name of changedScalars.keys()) {
+  const times: [string, CalendarTimeEdit | undefined][] = [
+    ['DTSTART', edit.start], ['DTEND', edit.end], ['DUE', edit.due],
+  ];
+  const changedTimes = new Map(times.filter((entry): entry is [string, CalendarTimeEdit] =>
+    entry[1] !== undefined));
+  if ((edit.end !== undefined && selector.kind !== 'VEVENT') ||
+      (edit.due !== undefined && selector.kind !== 'VTODO')) {
+    throw new Error('Time field is not supported for this component kind');
+  }
+  for (const name of [...changedScalars.keys(), ...changedTimes.keys()]) {
     if (groups.has(name)) throw new Error(`Scalar and complete property conflict for ${name}`);
   }
   for (const input of edit.removeProperties ?? []) {
     const name = removalName(input);
-    if (groups.get(name)?.length || changedScalars.has(name)) {
+    if (groups.get(name)?.length || changedScalars.has(name) || changedTimes.has(name)) {
       throw new Error(`Remove and set conflict for ${name}`);
     }
     groups.set(name, []);
@@ -130,6 +147,9 @@ export function updateCalendarComponent(
   const edits = propertyEdits(document, component, groups);
   for (const [name, value] of changedScalars) {
     if (value !== null) edits.push(...scalarEdit(document, component, name, value));
+  }
+  for (const [name, input] of changedTimes) {
+    edits.push(...calendarTimeEdits(document, component, name, input));
   }
   if (edit.alarms !== undefined) {
     const previous = component.children.filter(child => child.name === 'VALARM')

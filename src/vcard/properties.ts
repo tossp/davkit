@@ -10,6 +10,8 @@ const headerPattern = new RegExp(
 const structuredOrList = new Set([
   'N', 'ADR', 'ORG', 'NICKNAME', 'CATEGORIES', 'GENDER', 'CLIENTPIDMAP',
 ]);
+const componentNames = new Set(['N', 'ADR', 'ORG']);
+const listNames = new Set(['NICKNAME', 'CATEGORIES']);
 const textNames = new Set([
   'VERSION', 'FN', 'EMAIL', 'NOTE', 'TITLE', 'ROLE', 'PRODID', 'NAME',
   'LABEL', 'SORT-STRING', 'CLASS', 'KIND',
@@ -59,6 +61,34 @@ function unsupportedEncoding(property: Property): string | undefined {
   return undefined;
 }
 
+/** New boundary projections must not claim to decode malformed TEXT escapes.
+ * Scalar decoding deliberately retains its existing permissive behavior.
+ */
+function supportedTextEscapes(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] !== '\\') continue;
+    const escaped = value[++i];
+    if (escaped === undefined || !'\\,;nN'.includes(escaped)) return false;
+  }
+  return true;
+}
+
+/** Split still-escaped text so escaped delimiters and backslash parity retain boundaries. */
+function splitText(value: string, delimiter: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '\\') {
+      i++;
+    } else if (value[i] === delimiter) {
+      parts.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
 /** Existing non-identity legacy values and binary data remain opaque, not decoded. */
 export function projectProperty(property: Property, version: ContactVersion): ContactProperty {
   const parameters = new Map<string, readonly string[]>();
@@ -81,7 +111,18 @@ export function projectProperty(property: Property, version: ContactVersion): Co
     return result;
   }
   const type = singleParameter(property, 'VALUE') ?? defaultType(property.name, version);
-  if (property.parameters.has('ENCODING') || structuredOrList.has(property.name) ||
+  if (property.parameters.has('ENCODING')) return result;
+  if (type === 'TEXT' && (componentNames.has(property.name) || listNames.has(property.name)) &&
+      !supportedTextEscapes(property.value)) return result;
+  if (type === 'TEXT' && componentNames.has(property.name)) {
+    const components = splitText(property.value, ';').map(component =>
+      (property.name === 'ORG' ? [component] : splitText(component, ',')).map(decodeText));
+    return { ...result, components };
+  }
+  if (type === 'TEXT' && listNames.has(property.name)) {
+    return { ...result, items: splitText(property.value, ',').map(decodeText) };
+  }
+  if (structuredOrList.has(property.name) ||
       (property.name === 'GEO' && version === '3.0')) return result;
   if (type === 'TEXT') return { ...result, value: decodeText(property.value) };
   if (type === 'URI' || type === 'PHONE-NUMBER') return { ...result, value: property.value };
@@ -90,7 +131,8 @@ export function projectProperty(property: Property, version: ContactVersion): Co
 
 function defaultType(name: string, version: ContactVersion): string | undefined {
   if (uriNames.has(name) || (version === '4.0' && uriNames4.has(name))) return 'URI';
-  if (textNames.has(name) || (version === '3.0' && name === 'UID') ||
+  if (textNames.has(name) || componentNames.has(name) || listNames.has(name) ||
+      (version === '3.0' && name === 'UID') ||
       (version === '4.0' && name === 'TZ')) return 'TEXT';
   if (version === '3.0' && name === 'TEL') return 'PHONE-NUMBER';
   return undefined;

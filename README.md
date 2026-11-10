@@ -55,10 +55,10 @@ npm install davkit
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
-- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
+- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`assertCalendarResourceIdentity`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
 - `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
 
-在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。
+在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。2026-11-10 补充的时间标量、联系人首值/解码投影及整资源身份守卫目前仅在工作区实现，尚未发布；已发布的 0.1.0 不包含这些增量。
 
 ### 内容编辑（无网络访问）
 
@@ -96,9 +96,29 @@ const emailTypes = contact.properties.find(property => property.name === 'EMAIL'
 ```
 
 - `properties` 接收未折行的完整逻辑属性，按基本名整体替换；`removeProperties` 删除对应属性组。未知属性、未编辑二进制、分组和参数保留。
-- 结构化/列表值通过 `rawValue` 读取，不压平；标量 TEXT 才反转义，URI 保持原值。参数是保留列表的 Map，4.0 解码 RFC 6868。
+- N/ADR/ORG 的已解码 `components` 保留分号段；N/ADR 的每段还保留逗号列表，ORG 每段只含一个字符串。NICKNAME/CATEGORIES 的 `items` 保留列表项及空项，不压平结构。`rawValue` 始终保留；不支持的编码、非 TEXT 类型或非法转义不提供新投影。标量 `value` 原语义不变，URI 不反转义；参数是 Map，4.0 解码 RFC 6868。
 - 创建默认 4.0 和 UUID，身份明确写为 TEXT；读取缺失 UID 时不补建，普通编辑不能改变 UID/VERSION。不自动推导 N 或刷新 REV。
 - 3.0 要求唯一 FN，4.0 的 `name` 操作首个 FN。未支持的旧编码非身份属性作为不透明原值保留；FN/UID 本身不能解码或新输入编码不支持时明确报错。
+
+### 联系人首值编辑与解码投影
+
+```js
+import { buildContact, parseContact, updateContact } from 'davkit/vcard';
+
+const original = buildContact({ name: '合成联系人', uid: 'synthetic-first',
+  properties: ['work.EMAIL;TYPE=work:first@example.invalid', 'EMAIL:second@example.invalid',
+    'ORG:旧公司;旧部门'] });
+const updated = updateContact(original, { firstProperties: {
+  email: 'new@example.invalid', org: ['测试,甲', '研发部'], note: '说明',
+} });
+const org = parseContact(updated).properties.find(p => p.name === 'ORG');
+console.log(org.components); // [['测试,甲'], ['研发部']]
+// 首 EMAIL 保留 work 分组与 TYPE；第二个 EMAIL 原样保留。
+```
+
+`firstProperties` 支持 `email/tel/org/note`，只处理源顺序第一行；不存在时新增，`null` 仅删首行，空字符串（ORG 为 `['']`）写空值，ORG 空数组报错。原组和参数保留；不支持编码或 VALUE 的目标即使删除也报错。同名首值和整组操作不能同时指定，原 `properties` 仍整体替换同名组。
+
+TEL 默认遵循卡版本：3.0 phone-number、4.0 URI；显式 VALUE 优先，不自动加 `tel:`，URI/phone 输入须单行。插件自行决定电话规范化；搜索遍历 `components/items` 叶字符串或标量 `value`，不把缺省投影的旧编码 `rawValue` 当作已解码文本。
 
 ### 日历组件与提醒
 
@@ -132,6 +152,22 @@ const duration = parseCalendarDuration('P1DT2H'); // {days: 1, seconds: 7200}
 
 DATE 和 floating 不生成隐式 UTC 瞬间；已解析的 UTC/IANA 时间提供 `epochMilliseconds`。未知时区及 DST 不存在/歧义时间保留原值，通过 `unresolvedReason` 明示不能解析。日历天与精确秒数分开表达，跨 DST 的 P1D 不等于 PT24H；不编译自定义 VTIMEZONE。
 
+### 保留式时间编辑
+
+```js
+import { buildCalendarComponent, updateCalendarComponent } from 'davkit/ical';
+
+const original = buildCalendarComponent({ kind: 'VEVENT', uid: 'synthetic-time',
+  properties: ['DTSTART;TZID=Asia/Shanghai;X-KEEP=yes:20261102T090000', 'DURATION:PT1H'] });
+const updated = updateCalendarComponent(original, { kind: 'VEVENT', uid: 'synthetic-time' },
+  { start: { value: '20261103T020000Z' } }); // 原 TZID 和 X-KEEP 保留，值变为 20261103T100000
+```
+
+- `start/end/due` 对应 DTSTART/DTEND/DUE；日记日期使用 `start`，`end` 仅用于 VEVENT，`due` 仅用于 VTODO。
+- 字符串按已有属性形态解释：DATE 为 `20261102`，floating/TZID 为 `20261102T090000`，UTC 为 `20261102T090000Z`。目标不存在时必须提供显式对象 `{value, valueType?, tzid?}`，DATE 需声明 `valueType: 'DATE'`。
+- 对象声明源时间，可在 UTC 与可解析 IANA TZID 之间转换，输出仍沿用已有表示和全部参数。DATE/floating 仅接受相同种类，不从瞬间截取日期、不猜解释时区。未知 TZID、DST gap/fold（包括转换后歧义）拒绝；不编译自定义时区。
+- `undefined` 保留，`null` 删除，空串报错；删除后仍需满足既有组件和提醒时间依赖。重复属性、同名完整属性或删除冲突报错。精确例外选择及不隐式创建例外的规则不变。
+
 ### 有界事件展开
 
 ```js
@@ -147,6 +183,18 @@ const occurrences = expandEvents(calendar, {
 仅展开单资源内的 VEVENT，支持七种频率、标准 BY*、RDATE/EXDATE、已有移动及取消例外。窗口为 UTC 基本格式的半开区间，按实际重叠筛选；DATE/floating 由显式 `timeZone` 解释。结果的 `recurrenceId` 为原实例值，`startInstant`/`endInstant` 为比较用毫秒数，不按移动后的开始时间合并身份。
 
 默认候选预算 100000，包含周期扫描和内部组合，超出即抛错而不返回截断结果。多个 RRULE、EXRULE、RDATE PERIOD、RANGE、未知时区和 DST 歧义明确失败；不编译 VTIMEZONE，不展开 VTODO/VJOURNAL。
+
+### 日历整资源删除前身份校验
+
+```js
+import { assertCalendarResourceIdentity, buildCalendarComponent } from 'davkit/ical';
+
+const raw = buildCalendarComponent({ kind: 'VTODO', uid: 'synthetic-delete' });
+assertCalendarResourceIdentity(raw, { kind: 'VTODO', uid: 'synthetic-delete' });
+// 校验成功返回 undefined，否则抛错；本函数不发请求。
+```
+
+调用方获准删除后，先 GET 完整原文，再用此守卫确认全部业务组件属于预期 kind/UID，最后用同次 GET 的强 ETag 调用既有 `client.delete(url, etag)`。允许同身份主件及例外、合法共享时区和提醒；拒绝其他身份、重复/歧义身份、未知或错位/更深嵌套组件。它检查完整组件树，不依赖 `parseCalendar` 的筛选结果；不替代用户授权或全标准验证。混合不可比较的例外时钟、已知 DST gap/fold 保守拒绝，不编译自定义时区。
 
 ### DAV 条件更新
 

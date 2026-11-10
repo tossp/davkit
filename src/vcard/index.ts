@@ -5,10 +5,12 @@ import {
 } from '../content/index.js';
 import { applyEdits, propertyEdits } from '../content/edit.js';
 import { assertEditable, projectProperty, propertyGroups, validateProperty } from './properties.js';
+import { firstPropertyEdits } from './first.js';
 import type { Contact, BuildContactOptions, UpdateContactOptions } from './types.js';
 
 export type {
   Contact, ContactProperty, ContactVersion, BuildContactOptions, UpdateContactOptions,
+  FirstContactProperties,
 } from './types.js';
 
 function readContact(raw: string) {
@@ -83,9 +85,9 @@ export function buildContact(options: BuildContactOptions): string {
   return raw;
 }
 
-/** Edit the first FN or entire property groups; never refresh REV implicitly. */
+/** Edit the first FN, selected first properties or entire groups; never refresh REV implicitly. */
 export function updateContact(raw: string, options: UpdateContactOptions): string {
-  const { document } = readContact(raw);
+  const { document, contact } = readContact(raw);
   const groups = propertyGroups(options.properties ?? []);
   if (options.name !== undefined && groups.has('FN')) {
     throw new Error('name and properties conflict for FN');
@@ -99,7 +101,10 @@ export function updateContact(raw: string, options: UpdateContactOptions): strin
     }
     groups.set(name, []);
   }
-  const edits = propertyEdits(document, document.root, groups);
+  const edits = [
+    ...propertyEdits(document, document.root, groups),
+    ...firstPropertyEdits(document, contact.version, options.firstProperties ?? {}, groups),
+  ];
   if (options.name !== undefined) {
     const first = properties(document.root, 'FN')[0]!;
     const { line } = first;

@@ -27,10 +27,12 @@ export function updateEventSummary(
 
 export { parseCalendarTime } from './time.js';
 export type { CalendarTime, CalendarTimeOptions } from './time.js';
+export type { CalendarTimeEdit, CalendarTimeInput } from './time-edit.js';
 export { parseCalendarDuration } from './duration.js';
 export type { CalendarDuration } from './duration.js';
 
 export { parseCalendar } from './model.js';
+export { assertCalendarResourceIdentity } from './resource-identity.js';
 export type {
   CalendarResource, CalendarProperty, CalendarComponent, CalendarAlarm, CalendarComponentKind,
 } from './model.js';

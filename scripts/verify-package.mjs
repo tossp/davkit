@@ -35,7 +35,8 @@ try {
     import assert from 'node:assert/strict';
     import { DavClient, DavConflictError } from 'davkit/dav';
     import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
-      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents } from 'davkit/ical';
+      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents,
+      assertCalendarResourceIdentity } from 'davkit/ical';
     import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
     const client = new DavClient({ baseUrl: 'https://synthetic.invalid/' });
     assert.equal(typeof client.query, 'function');
@@ -50,6 +51,14 @@ try {
     const contact = parseContact(updateContact(createdContact, { name: 'Changed' }));
     assert.equal(contact.name, 'Changed');
     assert.equal(contact.properties.filter(property => property.name === 'EMAIL').length, 2);
+    const firstContact = parseContact(updateContact(createdContact, { firstProperties: {
+      email: 'changed@example.invalid', tel: 'tel:+10000000000', org: ['测试,甲', '研发部'], note: 'Synthetic',
+    } }));
+    assert.deepEqual(firstContact.properties.filter(p => p.name === 'EMAIL').map(p => p.value),
+      ['changed@example.invalid', 'two@example.invalid']);
+    assert.deepEqual(firstContact.properties.find(p => p.name === 'ORG').components, [['测试,甲'], ['研发部']]);
+    const listed = parseContact(buildContact({ name: 'List', properties: ['NICKNAME:one,two'] }));
+    assert.deepEqual(listed.properties.find(p => p.name === 'NICKNAME').items, ['one', 'two']);
     const createdCalendar = buildCalendarComponent({ kind: 'VEVENT', uid: 'synthetic-event', summary: 'Initial',
       properties: ['DTSTART:20261102T090000Z', 'RRULE:FREQ=DAILY;COUNT=2'] });
     const changedCalendar = updateCalendarComponent(createdCalendar,
@@ -59,6 +68,12 @@ try {
       { start: '20261102T000000Z', end: '20261104T000000Z', timeZone: 'UTC' });
     assert.deepEqual(occurrences.map(occurrence => occurrence.start.value),
       ['20261102T090000Z', '20261103T090000Z']);
+    const moved = updateCalendarComponent(createdCalendar, { kind: 'VEVENT', uid: 'synthetic-event' },
+      { start: { value: '20261103T100000', tzid: 'Asia/Shanghai' } });
+    assert.equal(parseCalendar(moved).components[0].properties.find(p => p.name === 'DTSTART').rawValue,
+      '20261103T020000Z');
+    assertCalendarResourceIdentity(moved, { kind: 'VEVENT', uid: 'synthetic-event' });
+    assert.throws(() => assertCalendarResourceIdentity(moved, { kind: 'VTODO', uid: 'synthetic-event' }));
     assert.equal(parseCalendarTime('20261102T090000').epochMilliseconds, null);
     assert.deepEqual(parseCalendarDuration('P1D'), { days: 1, seconds: 0 });
     assert.deepEqual(parseCalendarDuration('PT24H'), { days: 0, seconds: 86400 });
@@ -70,10 +85,12 @@ try {
     import { DavClient, DavConflictError } from 'davkit/dav';
     import type { DavResource, DavQueryOptions } from 'davkit/dav';
     import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
-      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents } from 'davkit/ical';
-    import type { CalendarResource, CalendarTime, CalendarDuration, EventOccurrence } from 'davkit/ical';
+      buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents,
+      assertCalendarResourceIdentity } from 'davkit/ical';
+    import type { CalendarResource, CalendarTime, CalendarDuration, EventOccurrence,
+      CalendarTimeInput, CalendarTimeEdit } from 'davkit/ical';
     import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
-    import type { Contact, ContactProperty } from 'davkit/vcard';
+    import type { Contact, ContactProperty, FirstContactProperties } from 'davkit/vcard';
     async function edit(client: DavClient, resource: DavResource): Promise<string | null> {
       if (resource.etag === null) throw new Error('Missing ETag');
       const body: string = updateEventSummary(resource.data, { uid: 'synthetic' }, 'New');
@@ -89,6 +106,11 @@ try {
     const contact: Contact = parseContact(updateContact(buildContact({ name: 'Initial' }), { name: 'Changed' }));
     const property: ContactProperty | undefined = contact.properties[0];
     const parameter: readonly string[] | undefined = property?.parameters.get('TYPE');
+    const components: readonly (readonly string[])[] | undefined = property?.components;
+    const items: readonly string[] | undefined = property?.items;
+    const first: FirstContactProperties = { email: 'one@example.invalid', tel: null,
+      org: ['Synthetic', 'Unit'], note: '' };
+    const firstUpdated: string = updateContact(contact.raw, { firstProperties: first });
     const created: string = buildCalendarComponent({ kind: 'VEVENT',
       properties: ['DTSTART:20261102T090000Z'] });
     const calendar: CalendarResource = parseCalendar(created);
@@ -96,10 +118,15 @@ try {
       { kind: 'VEVENT', uid: calendar.components[0].uid }, { description: null, alarms: [] });
     const occurrences: EventOccurrence[] = expandEvents(updated,
       { start: '20261102T000000Z', end: '20261103T000000Z', timeZone: 'UTC', maxCandidates: 1000 });
+    const sourceTime: CalendarTimeInput = { value: '20261102T100000', tzid: 'Asia/Shanghai' };
+    const timeEdit: CalendarTimeEdit = sourceTime;
+    const moved: string = updateCalendarComponent(updated,
+      { kind: 'VEVENT', uid: calendar.components[0].uid }, { start: timeEdit, end: null });
+    assertCalendarResourceIdentity(moved, { kind: 'VEVENT', uid: calendar.components[0].uid });
     const time: CalendarTime = parseCalendarTime('20261102', { valueType: 'DATE' });
     const duration: CalendarDuration = parseCalendarDuration('P1D');
     void edit; void name; void conflict; void remove; void query; void parameter;
-    void occurrences; void time; void duration;
+    void occurrences; void time; void duration; void components; void items; void firstUpdated;
   `);
   run(join(consumer, 'node_modules', '.bin', 'tsc'), ['--noEmit', '--strict', '--target', 'ES2023',
     '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--types', 'node', 'usage.ts'], consumer);
