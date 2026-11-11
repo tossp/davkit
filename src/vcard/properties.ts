@@ -63,8 +63,9 @@ function unsupportedEncoding(property: Property): string | undefined {
 
 /** New boundary projections must not claim to decode malformed TEXT escapes.
  * Scalar decoding deliberately retains its existing permissive behavior.
+ * 独立校验复用同一 TEXT 转义边界，不改变既有标量投影。
  */
-function supportedTextEscapes(value: string): boolean {
+export function supportedTextEscapes(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
     if (value[i] !== '\\') continue;
     const escaped = value[++i];
@@ -74,7 +75,7 @@ function supportedTextEscapes(value: string): boolean {
 }
 
 /** Split still-escaped text so escaped delimiters and backslash parity retain boundaries. */
-function splitText(value: string, delimiter: string): string[] {
+export function splitText(value: string, delimiter: string): string[] {
   const parts: string[] = [];
   let start = 0;
   for (let i = 0; i < value.length; i++) {

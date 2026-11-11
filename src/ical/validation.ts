@@ -40,7 +40,7 @@ function time(component: Component, name: string): CalendarTime | undefined {
 }
 
 /** Compare only an explicit instant or compatible local wall-clock representations. */
-function compareTime(start: CalendarTime, end: CalendarTime): number {
+export function compareTime(start: CalendarTime, end: CalendarTime): number {
   if ((start.kind === 'date') !== (end.kind === 'date')) {
     throw new Error('Start and end must have matching DATE/DATE-TIME value types');
   }

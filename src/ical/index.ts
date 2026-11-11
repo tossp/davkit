@@ -33,6 +33,8 @@ export type { CalendarDuration } from './duration.js';
 
 export { parseCalendar } from './model.js';
 export { assertCalendarResourceIdentity } from './resource-identity.js';
+export { validateCalendarResource } from './resource-validation.js';
+export type { ContentValidationResult, ContentValidationIssue } from '../content/validation.js';
 export type {
   CalendarResource, CalendarProperty, CalendarComponent, CalendarAlarm, CalendarComponentKind,
 } from './model.js';

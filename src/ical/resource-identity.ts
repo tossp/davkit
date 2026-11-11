@@ -83,7 +83,7 @@ export function assertCalendarResourceIdentity(
   if (count === 0) throw new Error('Calendar resource has no matching business component');
 }
 
-function recurrenceIdentity(property: Property): { clock: string; key: string } {
+export function recurrenceIdentity(property: Property): { clock: string; key: string } {
   validatePropertySyntax(property);
   // Legacy TEXT encodings have no defined interpretation for time identities.
   if (property.parameters.has('ENCODING') || property.parameters.has('CHARSET')) {

@@ -60,6 +60,27 @@ npm install davkit
 
 在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。时间标量、联系人首值/解码投影及整资源身份守卫从 0.2.0 起提供，0.1.0 不包含这些增量；实际发布验收状态见任务清单。
 
+### 独立内容校验（工作区增量，尚未发布）
+
+以下入口是当前源码增量，已发布的 `0.2.0` 尚不包含；发布验收状态以 [任务清单](docs/000.TODO.md#整资源校验增量) 为准。
+
+```js
+import { buildCalendarComponent, validateCalendarResource } from 'davkit/ical';
+import { buildContact, parseContact, validateContact } from 'davkit/vcard';
+
+const calendar = buildCalendarComponent({ kind: 'VEVENT',
+  properties: ['DTSTART:20261102T090000Z', 'RRULE:FREQ=DAILY;COUNT=2'] });
+const calendarCheck = validateCalendarResource(calendar);
+
+const card = buildContact({ name: '合成联系人', properties: ['REV:not-a-time'] });
+const readable = parseContact(card); // 仍可读取原文和可解析字段，不自动改正 REV。
+const contactCheck = validateContact(readable.raw); // valid 为 false，issues 定位 REV。
+```
+
+两个入口无网络、不修改或重新序列化输入；返回 `{ valid, issues }`，结果类型 `ContentValidationResult`、`ContentValidationIssue` 从两个内容子路径导出。问题包含稳定代码、`invalid/unsupported` 类别、固定安全说明、组件树索引和属性名，不携带原始值或异常正文。校验不展开无限重复；旧读取、编辑及 DAV 传输入口不被自动收紧。
+
+调用方先明确并确认修正；刷新 REV 等受管字段前先查看源诊断，不能借正常刷新覆盖源错误，再对最终整份候选校验，通过才条件写入。源不合规不代表必须拒绝一切可表达的修正；无法表达或无法确认则停写。合法扩展不因未知被任意判错，已知但无法安全核验的语义返回 `unsupported`，不能当成完整合规。实际范围与边界见 [设计](docs/B00.规划设计.md#独立整资源校验)，不是全 RFC 验证认证。
+
 ### 内容编辑（无网络访问）
 
 ```js
@@ -118,7 +139,7 @@ console.log(org.components); // [['测试,甲'], ['研发部']]
 
 `firstProperties` 支持 `email/tel/org/note`，只处理源顺序第一行；不存在时新增，`null` 仅删首行，空字符串（ORG 为 `['']`）写空值，ORG 空数组报错。原组和参数保留；不支持编码或 VALUE 的目标即使删除也报错。同名首值和整组操作不能同时指定，原 `properties` 仍整体替换同名组。
 
-TEL 默认遵循卡版本：3.0 phone-number、4.0 URI；显式 VALUE 优先，不自动加 `tel:`，URI/phone 输入须单行。插件自行决定电话规范化；搜索遍历 `components/items` 叶字符串或标量 `value`，不把缺省投影的旧编码 `rawValue` 当作已解码文本。
+既有首值编辑的 TEL 投影约定为：3.0 phone-number、4.0 URI；显式 VALUE 优先，不自动加 `tel:`，URI/phone 输入须单行。这不代表 RFC 6350 §6.4.1 要求无 VALUE 的普通 TEL 必须为 URI；新独立校验区分默认自由文本和显式 URI，不改变旧编辑处理。插件自行决定电话规范化；搜索遍历 `components/items` 叶字符串或标量 `value`，不把缺省投影的旧编码 `rawValue` 当作已解码文本。
 
 ### 日历组件与提醒
 

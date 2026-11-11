@@ -36,8 +36,9 @@ try {
     import { DavClient, DavConflictError } from 'davkit/dav';
     import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
       buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents,
-      assertCalendarResourceIdentity } from 'davkit/ical';
-    import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
+      assertCalendarResourceIdentity, validateCalendarResource } from 'davkit/ical';
+    import { updateContactName, buildContact, parseContact, updateContact,
+      validateContact } from 'davkit/vcard';
     const client = new DavClient({ baseUrl: 'https://synthetic.invalid/' });
     assert.equal(typeof client.query, 'function');
     assert.equal(typeof client.delete, 'function');
@@ -77,6 +78,26 @@ try {
     assert.equal(parseCalendarTime('20261102T090000').epochMilliseconds, null);
     assert.deepEqual(parseCalendarDuration('P1D'), { days: 1, seconds: 0 });
     assert.deepEqual(parseCalendarDuration('PT24H'), { days: 0, seconds: 86400 });
+    assert.deepEqual(validateCalendarResource(changedCalendar), { valid: true, issues: [] });
+    const invalidCalendar = changedCalendar.replace('COUNT=2', 'COUNT=2;UNTIL=20261104T090000Z');
+    assert.equal(parseCalendar(invalidCalendar).raw, invalidCalendar);
+    const calendarValidation = validateCalendarResource(invalidCalendar);
+    assert.equal(calendarValidation.valid, false);
+    assert.ok(calendarValidation.issues.some(issue => issue.property === 'RRULE'));
+    assert.deepEqual(validateContact(createdContact), { valid: true, issues: [] });
+    const legacyContact = buildContact({ version: '3.0', name: 'Synthetic',
+      properties: ['N:Synthetic;;;;'] });
+    assert.deepEqual(validateContact(legacyContact), { valid: true, issues: [] });
+    const invalidContact = createdContact.replace('END:VCARD', 'REV:not-a-time\\r\\nEND:VCARD');
+    assert.equal(parseContact(invalidContact).raw, invalidContact);
+    const contactValidation = validateContact(invalidContact);
+    assert.equal(contactValidation.valid, false);
+    assert.ok(contactValidation.issues.some(issue => issue.property === 'REV'));
+    for (const result of [calendarValidation, contactValidation]) {
+      assert.ok(result.issues.every(issue => ['invalid', 'unsupported'].includes(issue.category)));
+      assert.ok(!JSON.stringify(result).includes('synthetic'));
+      assert.ok(!JSON.stringify(result).includes('not-a-time'));
+    }
   `;
   run('node', ['--input-type=module', '--eval', runtimeCheck], consumer);
   run('npm', ['install', '--ignore-scripts', '--save-dev', '--registry=https://registry.npmjs.org',
@@ -86,11 +107,14 @@ try {
     import type { DavResource, DavQueryOptions } from 'davkit/dav';
     import { updateEventSummary, parseCalendarTime, parseCalendarDuration,
       buildCalendarComponent, parseCalendar, updateCalendarComponent, expandEvents,
-      assertCalendarResourceIdentity } from 'davkit/ical';
+      assertCalendarResourceIdentity, validateCalendarResource } from 'davkit/ical';
     import type { CalendarResource, CalendarTime, CalendarDuration, EventOccurrence,
-      CalendarTimeInput, CalendarTimeEdit } from 'davkit/ical';
-    import { updateContactName, buildContact, parseContact, updateContact } from 'davkit/vcard';
-    import type { Contact, ContactProperty, FirstContactProperties } from 'davkit/vcard';
+      CalendarTimeInput, CalendarTimeEdit, ContentValidationResult,
+      ContentValidationIssue } from 'davkit/ical';
+    import { updateContactName, buildContact, parseContact, updateContact,
+      validateContact } from 'davkit/vcard';
+    import type { Contact, ContactProperty, FirstContactProperties,
+      ContentValidationResult as ContactValidationResult } from 'davkit/vcard';
     async function edit(client: DavClient, resource: DavResource): Promise<string | null> {
       if (resource.etag === null) throw new Error('Missing ETag');
       const body: string = updateEventSummary(resource.data, { uid: 'synthetic' }, 'New');
@@ -126,7 +150,13 @@ try {
     const time: CalendarTime = parseCalendarTime('20261102', { valueType: 'DATE' });
     const duration: CalendarDuration = parseCalendarDuration('P1D');
     void edit; void name; void conflict; void remove; void query; void parameter;
+    const calendarCheck: ContentValidationResult = validateCalendarResource(updated);
+    const contactCheck: ContactValidationResult = validateContact(contact.raw);
+    const issue: ContentValidationIssue | undefined = calendarCheck.issues[0];
+    const category: 'invalid' | 'unsupported' | undefined = issue?.category;
+    const path: readonly number[] | undefined = issue?.componentPath;
     void occurrences; void time; void duration; void components; void items; void firstUpdated;
+    void calendarCheck; void contactCheck; void category; void path;
   `);
   run(join(consumer, 'node_modules', '.bin', 'tsc'), ['--noEmit', '--strict', '--target', 'ES2023',
     '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--types', 'node', 'usage.ts'], consumer);

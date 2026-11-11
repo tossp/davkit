@@ -8,6 +8,9 @@ export interface CalendarDuration {
   seconds: number;
 }
 
+/** 语法已确认，但本机数值表示不足；旧解析入口仍抛错。 */
+export class CalendarDurationMagnitudeError extends Error {}
+
 export function parseCalendarDuration(value: string): CalendarDuration {
   const match = /^([+-])?P(?:(\d+)W|(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/.exec(value);
   if (!match || !match.slice(2).some(part => part !== undefined) ||
@@ -17,7 +20,7 @@ export function parseCalendarDuration(value: string): CalendarDuration {
   const sign = match[1] === '-' ? -1 : 1;
   const days = sign * (Number(match[2] ?? 0) * 7 + Number(match[3] ?? 0));
   const seconds = sign * (Number(match[4] ?? 0) * 3600 + Number(match[5] ?? 0) * 60 + Number(match[6] ?? 0));
-  if (!Number.isSafeInteger(days) || !Number.isSafeInteger(seconds)) throw new Error('Calendar duration is too large');
+  if (!Number.isSafeInteger(days) || !Number.isSafeInteger(seconds)) throw new CalendarDurationMagnitudeError('Calendar duration is too large');
   return { days: days === 0 ? 0 : days, seconds: seconds === 0 ? 0 : seconds };
 }
 

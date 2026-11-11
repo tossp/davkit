@@ -12,6 +12,8 @@ export type {
   Contact, ContactProperty, ContactVersion, BuildContactOptions, UpdateContactOptions,
   FirstContactProperties,
 } from './types.js';
+export type { ContentValidationIssue, ContentValidationResult } from '../content/validation.js';
+export { validateContact } from './validation.js';
 
 function readContact(raw: string) {
   const document = parseDocument(raw, 'VCARD');

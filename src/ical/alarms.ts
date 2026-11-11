@@ -1,10 +1,29 @@
 import { parseDocument, properties, singleProperty } from '../content/index.js';
-import type { Component, Document } from '../content/index.js';
+import type { Component, Document, Property } from '../content/index.js';
 import type { ContentEdit } from '../content/edit.js';
 import type { CalendarComponentKind } from './model.js';
 import { parseCalendarDuration } from './duration.js';
 import { isText, parameter, scalarText, validatePropertySyntax } from './properties.js';
 import { timeFromProperty } from './time.js';
+
+/** 共享触发值检查，不负责父组件时间依赖。 */
+export function validateAlarmTrigger(
+  trigger: Property, duration: (value: string) => unknown = parseCalendarDuration,
+): void {
+  const type = parameter(trigger, 'VALUE')?.toUpperCase() ?? 'DURATION';
+  if (type === 'DURATION') {
+    duration(trigger.value);
+    const related = parameter(trigger, 'RELATED')?.toUpperCase();
+    if (related !== undefined && related !== 'START' && related !== 'END') {
+      throw new Error('Invalid TRIGGER RELATED parameter');
+    }
+    if (trigger.parameters.has('TZID')) throw new Error('Relative TRIGGER cannot have TZID');
+  } else if (type === 'DATE-TIME') {
+    if (timeFromProperty(trigger).kind !== 'utc' || trigger.parameters.has('RELATED')) {
+      throw new Error('Absolute alarm TRIGGER must be UTC without RELATED');
+    }
+  } else throw new Error('Unsupported alarm TRIGGER value type');
+}
 
 /** Validate new complete VALARM input; stored unknown alarms remain opaque. */
 export function validateAlarm(raw: string): void {
@@ -18,19 +37,7 @@ export function validateAlarm(raw: string): void {
   scalarText(action);
   if (!/^[a-z0-9-]+$/i.test(action.value)) throw new Error('Invalid alarm ACTION');
   const trigger = singleProperty(root, 'TRIGGER');
-  const type = parameter(trigger, 'VALUE')?.toUpperCase() ?? 'DURATION';
-  if (type === 'DURATION') {
-    parseCalendarDuration(trigger.value);
-    const related = parameter(trigger, 'RELATED')?.toUpperCase();
-    if (related !== undefined && related !== 'START' && related !== 'END') {
-      throw new Error('Invalid TRIGGER RELATED parameter');
-    }
-    if (trigger.parameters.has('TZID')) throw new Error('Relative TRIGGER cannot have TZID');
-  } else if (type === 'DATE-TIME') {
-    if (timeFromProperty(trigger).kind !== 'utc' || trigger.parameters.has('RELATED')) {
-      throw new Error('Absolute alarm TRIGGER must be UTC without RELATED');
-    }
-  } else throw new Error('Unsupported alarm TRIGGER value type');
+  validateAlarmTrigger(trigger);
   if (action.value.toUpperCase() === 'DISPLAY') scalarText(singleProperty(root, 'DESCRIPTION'));
   const durations = properties(root, 'DURATION');
   const repeats = properties(root, 'REPEAT');
