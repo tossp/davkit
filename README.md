@@ -32,7 +32,7 @@ npm run test:package -- artifacts
 在其他消费者项目中安装，路径替换为实际下载或构建出的包：
 
 ```sh
-npm install /path/to/davkit-0.2.0.tgz
+npm install /path/to/davkit-0.3.0.tgz
 ```
 
 ## npm 安装与发布
@@ -55,14 +55,14 @@ npm install davkit
 ## 当前入口
 
 - `davkit/dav`：`DavClient`、资源与集合类型，以及 `DavError`、`DavConflictError`、`DavProtocolError`。
-- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`assertCalendarResourceIdentity`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
-- `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`，以及保留的 `updateContactName`。
+- `davkit/ical`：`parseCalendar`、`buildCalendarComponent`、`updateCalendarComponent`、`assertCalendarResourceIdentity`、`validateCalendarResource`、`parseCalendarTime`、`parseCalendarDuration`、`expandEvents`，以及保留的 `updateEventSummary`。
+- `davkit/vcard`：`parseContact`、`buildContact`、`updateContact`、`validateContact`，以及保留的 `updateContactName`。
 
 在仓库中构建后可使用上述自引用；其他项目可安装明确版本的 npm 包或本仓库生成的 `.tgz`。时间标量、联系人首值/解码投影及整资源身份守卫从 0.2.0 起提供，0.1.0 不包含这些增量；实际发布验收状态见任务清单。
 
-### 独立内容校验（工作区增量，尚未发布）
+### 独立内容校验（0.3.0 新增）
 
-以下入口是当前源码增量，已发布的 `0.2.0` 尚不包含；发布验收状态以 [任务清单](docs/000.TODO.md#整资源校验增量) 为准。
+以下入口从 `0.3.0` 起提供，`0.2.0` 不包含；发布验收状态以 [任务清单](docs/000.TODO.md#整资源校验增量) 为准。
 
 ```js
 import { buildCalendarComponent, validateCalendarResource } from 'davkit/ical';
