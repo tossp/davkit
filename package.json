@@ -1,7 +1,7 @@
 {
   "name": "davkit",
   "version": "0.3.0",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "description": "独立的 TypeScript DAV、日历与联系人处理库。",
   "repository": {
